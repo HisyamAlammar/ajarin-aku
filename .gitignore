@@ -1,0 +1,21 @@
+# dependencies and builds (these live in the Codespace / cloud, never on your laptop)
+node_modules/
+frontend/dist/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# secrets
+.env
+*.key.json
+gcp-key.json
+service-account*.json
+
+# editors / OS
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.firebase/

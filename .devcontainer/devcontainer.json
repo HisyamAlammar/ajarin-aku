@@ -1,0 +1,24 @@
+{
+  "name": "Ajarin Aku",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "postCreateCommand": "pip install --user -r backend/requirements-dev.txt && npm --prefix frontend install",
+  "postStartCommand": "bash .devcontainer/post-start.sh",
+  "forwardPorts": [5173, 8000],
+  "portsAttributes": {
+    "5173": { "label": "Web (Vite)", "onAutoForward": "openBrowser" },
+    "8000": { "label": "API (FastAPI)" }
+  },
+  "secrets": {
+    "GEMINI_API_KEY": { "description": "API key dari Google AI Studio. Kosongkan untuk mode offline." },
+    "GOOGLE_CLOUD_PROJECT": { "description": "Project ID Firebase/Google Cloud, misalnya ajarin-aku-12345." },
+    "GCP_SA_KEY": { "description": "Isi file JSON service account dengan peran Cloud Datastore User, agar Codespace bisa memakai Firestore." }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "dbaeumer.vscode-eslint", "esbenp.prettier-vscode"]
+    }
+  }
+}

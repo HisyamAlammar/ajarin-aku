@@ -1,0 +1,163 @@
+"""Runs one teaching turn: Bobo and the evaluator work in parallel, then the rules below update Bobo's state.
+
+Bobo answers from the state as it was BEFORE this turn. The new state is used from the next turn on.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import uuid
+
+from .agents import bobo, evaluator, offline
+from .config import settings
+from .models import EvaluationResult, Message, SessionState, TurnOut, now, public
+from .store import Store
+from .topics import get_topic
+
+log = logging.getLogger("ajarin-aku")
+
+
+class SessionError(Exception):
+    """A request that does not fit the session's current phase."""
+
+
+def new_state(topic: dict, confidence: int) -> SessionState:
+    status = {c["id"]: "unknown" for c in topic["concepts"]}
+    mis = topic["misconception"]
+    status[mis["concept"]] = "misconception"
+    return SessionState(
+        id=uuid.uuid4().hex[:16],
+        topic_id=topic["id"],
+        confidence=confidence,
+        status=status,
+        beliefs={mis["concept"]: mis["belief"]},
+        evidence={c["id"]: [] for c in topic["concepts"]},
+        history=[Message(role="bobo", text=topic["opening"])],
+    )
+
+
+def apply_evaluation(topic: dict, state: SessionState, result: EvaluationResult) -> None:
+    """The only place where Bobo's knowledge changes."""
+    mis_id = topic["misconception"]["concept"]
+    for v in result.verdicts:
+        cid, before = v.concept_id, state.status[v.concept_id]
+        if v.verdict == "correct":
+            state.status[cid] = "understood"
+            if v.evidence_quote:
+                state.beliefs[cid] = v.evidence_quote
+            if cid == mis_id and before == "misconception":
+                state.misconception_fixed = True
+        elif v.verdict == "partial" and before == "unknown":
+            state.status[cid] = "partial"
+            if v.evidence_quote:
+                state.beliefs[cid] = v.evidence_quote
+        elif v.verdict == "incorrect":
+            state.status[cid] = "misconception"
+            if v.evidence_quote:
+                state.beliefs[cid] = v.evidence_quote
+            if cid == mis_id:
+                state.misconception_reinforced = True
+        if v.evidence_quote and v.verdict != "not_addressed":
+            state.evidence.setdefault(cid, []).append(v.evidence_quote)
+
+    if result.misconception == "corrected" and state.status[mis_id] == "misconception":
+        state.status[mis_id] = "understood"
+        state.misconception_fixed = True
+    elif result.misconception == "reinforced":
+        state.status[mis_id] = "misconception"
+        state.misconception_reinforced = True
+
+
+def mood_for(before: dict[str, str], state: SessionState, result: EvaluationResult) -> str:
+    if result.misconception == "reinforced":
+        return "proud"
+    if any(st == "understood" and before.get(cid) != "understood" for cid, st in state.status.items()):
+        return "happy"
+    if any(v.verdict == "incorrect" for v in result.verdicts):
+        return "confused"
+    if any(v.verdict == "partial" for v in result.verdicts):
+        return "thinking"
+    return "confused" if all(v.verdict == "not_addressed" for v in result.verdicts) else "neutral"
+
+
+async def start(store: Store, topic_id: str, confidence: int) -> SessionState:
+    topic = get_topic(topic_id)
+    state = new_state(topic, confidence)
+    await store.create(state)
+    return state
+
+
+async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
+    state = await store.get(session_id)
+    if state is None:
+        raise KeyError(session_id)
+    if state.phase != "teaching":
+        raise SessionError("Sesi mengajar sudah selesai.")
+    if state.turns >= settings.max_turns:
+        raise SessionError(f"Batas {settings.max_turns} giliran tercapai. Lanjutkan ke uji mandiri.")
+
+    topic = get_topic(state.topic_id)
+    expected = state.version
+    before = dict(state.status)
+
+    if settings.offline:
+        result = offline.evaluate(topic, state, text)
+        reply_text = None
+    else:
+        bobo_task = asyncio.create_task(bobo.respond(topic, state, text))
+        eval_task = asyncio.create_task(evaluator.evaluate(topic, state, text))
+        reply_text, result = await asyncio.gather(bobo_task, eval_task, return_exceptions=True)
+        if isinstance(result, BaseException):
+            log.warning("evaluator failed: %r", result)
+            result = EvaluationResult(verdicts=[], misconception="not_addressed")
+            result = evaluator.clean(topic, result, text)
+        if isinstance(reply_text, BaseException) or not reply_text:
+            log.warning("bobo failed: %r", reply_text)
+            reply_text = None
+
+    apply_evaluation(topic, state, result)
+    state.turns += 1
+    if reply_text is None:
+        reply_text = offline.reply(topic, before, state, result)
+    state.history.append(Message(role="student", text=text))
+    state.history.append(Message(role="bobo", text=reply_text))
+
+    state = await store.save(state, expected)
+    await store.add_turn(
+        state.id,
+        state.turns,
+        {
+            "student": text,
+            "bobo": reply_text,
+            "verdicts": [v.model_dump() for v in result.verdicts],
+            "misconception": result.misconception,
+            "status_after": state.status,
+            "offline": settings.offline,
+            "at": now().isoformat(),
+        },
+    )
+    return TurnOut(
+        bobo=reply_text,
+        mood=mood_for(before, state, result),
+        verdicts=[v for v in result.verdicts if v.verdict != "not_addressed"],
+        state=public(state),
+        offline=settings.offline,
+    )
+
+
+async def answer_transfer(store: Store, session_id: str, answer: int) -> dict:
+    state = await store.get(session_id)
+    if state is None:
+        raise KeyError(session_id)
+    if state.turns < 1:
+        raise SessionError("Ajari Bobo minimal satu kali sebelum uji mandiri.")
+    if state.transfer_answer is not None:
+        raise SessionError("Uji mandiri sudah dijawab.")
+    topic = get_topic(state.topic_id)
+    transfer = topic["transfer"]
+    expected = state.version
+    state.transfer_answer = answer
+    state.transfer_correct = answer == transfer["answer"]
+    state.phase = "done"
+    await store.save(state, expected)
+    return {"correct": state.transfer_correct, "answer": transfer["answer"], "trace": transfer["trace"]}

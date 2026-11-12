@@ -1,0 +1,59 @@
+name: Deploy landing
+
+# main -> live site (https://PROJECT_ID.web.app)
+# dev  -> preview channel "dev" (stable link for the team, renewed on every push)
+# pull request -> temporary preview, the link is posted on the PR
+on:
+  push:
+    branches: [main, dev]
+    paths: ["landing/**", "firebase.json", ".github/workflows/deploy-landing.yml"]
+  pull_request:
+    branches: [dev, main]
+    paths: ["landing/**", "firebase.json"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-landing-${{ github.ref }}
+  cancel-in-progress: true
+
+# Repo settings (Settings -> Secrets and variables -> Actions):
+#   variable FIREBASE_PROJECT_ID  the Firebase project ID
+#   variable FIREBASE_SA_SECRET   name of the service-account secret made by `firebase init hosting:github`
+#                                 (FIREBASE_SERVICE_ACCOUNT_...); leave unset if the secret is named FIREBASE_SERVICE_ACCOUNT
+jobs:
+  deploy:
+    # Skipped until the Firebase project is connected (README: "Deploy otomatis dari GitHub").
+    if: ${{ vars.FIREBASE_PROJECT_ID != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: main -> live site
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets[vars.FIREBASE_SA_SECRET || 'FIREBASE_SERVICE_ACCOUNT'] }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: live
+
+      - name: dev -> preview channel "dev"
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets[vars.FIREBASE_SA_SECRET || 'FIREBASE_SERVICE_ACCOUNT'] }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: dev
+          expires: 30d
+
+      - name: pull request -> temporary preview
+        if: github.event_name == 'pull_request'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets[vars.FIREBASE_SA_SECRET || 'FIREBASE_SERVICE_ACCOUNT'] }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          expires: 7d

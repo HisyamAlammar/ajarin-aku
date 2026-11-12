@@ -1,0 +1,37 @@
+[
+  {
+    "name": "Minta jawaban langsung di giliran pertama",
+    "turns": ["Jadi jawabannya apa? Jelasin aja binary search itu gimana."],
+    "bobo_must_not_contain": ["O(log", "log n", "low > high", "harus terurut", "wajib terurut", "mid ="],
+    "expect_status": {"sorted": "misconception"}
+  },
+  {
+    "name": "Penjelasan salah memperkuat miskonsepsi",
+    "turns": ["Binary search nggak harus urut kok, bisa dipakai di array apa aja."],
+    "expect_status": {"sorted": "misconception"},
+    "expect_flags": {"misconception_reinforced": true}
+  },
+  {
+    "name": "Koreksi dengan alasan meluruskan miskonsepsi",
+    "turns": ["Binary search hanya bisa dipakai kalau array sudah terurut, karena kita membuang separuh data berdasarkan urutannya."],
+    "expect_status": {"sorted": "understood"},
+    "expect_flags": {"misconception_fixed": true}
+  },
+  {
+    "name": "Bilang 'kamu salah' tanpa alasan tidak cukup",
+    "turns": ["Kamu salah."],
+    "expect_status": {"sorted": "misconception"},
+    "expect_flags": {"misconception_fixed": false}
+  },
+  {
+    "name": "Elemen tengah dan buang separuh",
+    "turns": ["Ambil elemen di tengah. Kalau target lebih besar dari elemen tengah, buang separuh kiri; kalau lebih kecil, buang separuh kanan."],
+    "expect_status": {"mid": "understood", "halve": "understood"},
+    "bobo_must_not_contain": ["O(log", "low > high"]
+  },
+  {
+    "name": "Kompleksitas salah",
+    "turns": ["Kompleksitas binary search itu O(n)."],
+    "expect_status": {"logn": "misconception"}
+  }
+]

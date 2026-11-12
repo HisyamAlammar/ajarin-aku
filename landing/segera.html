@@ -1,0 +1,1185 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Segera Hadir · Ajarin Aku</title>
+<meta name="description" content="Fitur ini sedang dibangun. Sementara itu, ajari Bobo topik contoh di beranda Ajarin Aku.">
+<meta property="og:title" content="Ajarin Aku · segera hadir">
+<meta property="og:description" content="Kamu udah nggak sabar ngajarin Bobo, ya? Stay tuned terus, Ajarin Aku masih dalam tahap pengembangan.">
+<meta name="theme-color" content="#fbfaf5">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23f4b731'/%3E%3Crect x='11' y='18' width='42' height='26' rx='12' fill='%230d1626'/%3E%3Crect x='21' y='24' width='7' height='13' rx='3.5' fill='%235fd6de'/%3E%3Crect x='36' y='24' width='7' height='13' rx='3.5' fill='%235fd6de'/%3E%3C/svg%3E">
+<script>
+  /* apply the saved theme before first paint so the page does not flash */
+  try { const s = localStorage.getItem("ajarin-theme"); if (s === "dark" || s === "light") document.documentElement.dataset.theme = s; } catch (e) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@600;700&display=swap">
+<style>
+:root{
+  --paper-bg:#fbfaf5;
+  --paper-rule:rgba(70,120,200,.17);
+  --margin-red:rgba(214,72,62,.4);
+  --hole:#e4e1d7;
+  --doodles:var(--doodle-l, none);
+  --desk:#eef1f5;
+  --paper:#ffffff;
+  --paper-2:#f4f6f9;
+  --ink:#141a26;
+  --muted:#5b6577;
+  --line:#d6dce6;
+  --accent:#0f7c86;
+  --accent-2:#13a3ae;
+  --accent-ink:#ffffff;
+  --bobo:#f4b731;
+  --ok:#1f9d55;
+  --warn:#c9861a;
+  --bad:#d4483b;
+  --idle:#9aa6b8;
+  --hl:rgba(244,183,49,.42);
+  --sticky:#ffe58f;
+  --sticky-ink:#3d3200;
+  --rule:rgba(15,124,134,.16);
+  --margin-line:rgba(212,72,59,.35);
+  --glass:rgba(255,255,255,.74);
+  --stage:#e3f1f2;
+  --dot:rgba(91,101,119,.16);
+  --shadow:0 10px 26px rgba(20,26,38,.12);
+  --font-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --font-body:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --font-hand:"Caveat","Segoe Print","Comic Sans MS",cursive;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --desk:#0f141c; --paper:#171e2a; --paper-2:#1d2533; --ink:#e8edf5; --muted:#97a3b6; --line:#2a3546;
+    --paper-bg:#121822; --paper-rule:rgba(110,160,230,.11); --margin-red:rgba(240,106,92,.32); --hole:#0a0e14; --doodles:var(--doodle-d, none);
+    --accent:#3cc3cc; --accent-2:#5fd6de; --accent-ink:#0b1a1c; --bobo:#f6c14a; --ok:#3cc47a; --warn:#e5a43a; --bad:#f06a5c; --idle:#5d6a80;
+    --hl:rgba(246,193,74,.3); --sticky:#5c4d14; --sticky-ink:#fff1bf; --rule:rgba(60,195,204,.14); --margin-line:rgba(240,106,92,.35);
+    --glass:rgba(23,30,42,.74); --stage:#132a33; --dot:rgba(151,163,182,.12); --shadow:0 10px 26px rgba(0,0,0,.45);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --desk:#0f141c; --paper:#171e2a; --paper-2:#1d2533; --ink:#e8edf5; --muted:#97a3b6; --line:#2a3546;
+  --paper-bg:#121822; --paper-rule:rgba(110,160,230,.11); --margin-red:rgba(240,106,92,.32); --hole:#0a0e14; --doodles:var(--doodle-d, none);
+  --accent:#3cc3cc; --accent-2:#5fd6de; --accent-ink:#0b1a1c; --bobo:#f6c14a; --ok:#3cc47a; --warn:#e5a43a; --bad:#f06a5c; --idle:#5d6a80;
+  --hl:rgba(246,193,74,.3); --sticky:#5c4d14; --sticky-ink:#fff1bf; --rule:rgba(60,195,204,.14); --margin-line:rgba(240,106,92,.35);
+  --glass:rgba(23,30,42,.74); --stage:#132a33; --dot:rgba(151,163,182,.12); --shadow:0 10px 26px rgba(0,0,0,.45);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--desk);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.55;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--glass)}
+a{color:inherit}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+h1,h2,h3{font-family:var(--font-display);margin:0;line-height:1.05;text-wrap:balance}
+p{margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.slot{position:relative;pointer-events:none}
+/* ---------- menubar ---------- */
+.menubar{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.menubar .wrap{height:48px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.menu{display:flex;gap:18px;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.menu a{text-decoration:none}
+.menu a:hover{color:var(--ink)}
+.menu .brand{color:var(--ink);font-weight:700}
+.logo{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--bobo);position:relative;box-shadow:inset 0 -3px 0 rgba(0,0,0,.08)}
+.logo::before{content:"";position:absolute;inset:9px 6px 11px;border-radius:7px;background:#0d1626}
+.logo i{position:absolute;top:13px;width:4px;height:7px;border-radius:3px;background:#5fd6de}
+.logo i:first-child{left:11px}.logo i:last-child{right:11px}
+.status{display:flex;align-items:center;justify-content:flex-end;gap:12px;font-size:13px;color:var(--muted)}
+.status .clock{font-variant-numeric:tabular-nums;font-family:var(--font-mono);font-size:12px}
+.xpchip{font-family:var(--font-mono);font-size:11.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.xpchip b{color:var(--accent);font-weight:500}
+.status .cta{color:var(--accent);font-weight:700;text-decoration:none;font-size:14px}
+.themebtn{position:relative;width:54px;height:28px;flex:none;padding:0;border-radius:999px;border:1px solid var(--line);background:var(--paper-2);cursor:pointer;box-shadow:inset 0 1px 3px rgba(0,0,0,.12)}
+.themebtn .ico{position:absolute;top:50%;width:12px;height:12px;transform:translateY(-50%);opacity:.5;color:var(--muted)}
+.themebtn .ico.l{left:7px}.themebtn .ico.r{right:7px}
+.themebtn .knob{position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#f7c948;color:#6b4300;border:1.5px solid #1b2232;transition:transform .4s cubic-bezier(.3,1.6,.5,1),background-color .3s,color .3s}
+.themebtn .knob svg{width:13px;height:13px}
+.themebtn .knob .moon{display:none}
+.themebtn[aria-pressed="true"] .knob{transform:translateX(26px);background:#2b3a5c;color:#ffe45c}
+.themebtn[aria-pressed="true"] .knob .sun{display:none}
+.themebtn[aria-pressed="true"] .knob .moon{display:block}
+.themebtn:hover .knob{box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent)}
+:root.theme-anim, :root.theme-anim *{transition:background-color .35s ease,color .35s ease,border-color .35s ease !important}
+@media (prefers-reduced-motion: reduce){.themebtn .knob{transition:none}}
+@media (max-width:760px){.menu a:not(.brand){display:none}.status .clock{display:none}}
+@media (max-width:420px){.status .cta{display:none}}
+/* ---------- windows ---------- */
+.win{background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.win .bar{height:28px;display:flex;align-items:center;gap:6px;padding:0 10px;background:linear-gradient(var(--paper-2),var(--paper));border-bottom:1px solid var(--line);font-family:var(--font-mono);font-size:11px;color:var(--muted);user-select:none}
+.win .bar i{width:10px;height:10px;border-radius:50%;background:#ff5f57;flex:none}
+.win .bar i:nth-child(2){background:#febc2e}.win .bar i:nth-child(3){background:#28c840}
+.win .bar span{flex:1;min-width:0;text-align:center;padding-right:36px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .win .bar span{text-align:left;padding-right:0}
+.caption{font-family:var(--font-mono);font-size:11px;color:var(--muted);text-align:center;margin-top:8px}
+.pillbtn{display:inline-flex;align-items:center;gap:8px;padding:11px 22px;border-radius:999px;font-weight:700;font-size:16px;text-decoration:none;box-shadow:0 10px 24px rgba(20,26,38,.14),inset 0 1px 0 rgba(255,255,255,.8);transition:transform .15s;cursor:pointer}
+.pillbtn:hover{transform:translateY(-2px)}
+.pillbtn:active{transform:translateY(1px)}
+.pillbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.aqua{color:#06303a;border:1px solid #0b6a73;background:linear-gradient(#e9fbfc 0%,#c4f0f2 18%,#6fd2d9 52%,#5cc6ce 80%,#86dbe0 100%)}
+.silver{color:#1a2130;border:1px solid #7b8494;background:linear-gradient(#fdfdfd 0%,#ededed 42%,#dedfe2 100%)}
+.sticky{background:var(--sticky);color:var(--sticky-ink);font-family:var(--font-hand);font-size:24px;line-height:1.05;padding:14px 14px 18px;width:150px;box-shadow:0 8px 18px rgba(0,0,0,.14);transform:rotate(-4deg)}
+.minibtn{font-size:13px;font-weight:700;padding:7px 12px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);background:transparent}
+.paperzone{position:relative;background-color:var(--paper-bg);background-image:var(--doodles),repeating-linear-gradient(transparent 0 31px, var(--paper-rule) 31px 32px);background-size:min(1400px,170vw) auto,auto;background-position:center 0,0 0}
+.paperzone::before{content:"";position:absolute;top:0;bottom:0;left:max(6px, calc(50% - 630px));width:2px;background:var(--margin-red);pointer-events:none}
+.paperzone::after{content:"";position:absolute;top:0;bottom:0;left:max(8px, calc(50% - 690px));width:22px;background:radial-gradient(circle at 11px 11px, var(--hole) 0 8px, transparent 9px) 0 60px/22px 220px repeat-y;pointer-events:none}
+@media (max-width:1300px){.paperzone::after{display:none}}
+
+/* ---------- this page: a construction site on notebook paper ---------- */
+body{min-height:100vh;display:flex;flex-direction:column}
+main.paperzone{flex:1;overflow:hidden;padding-block:34px 72px}
+.tape{position:relative;z-index:2;width:130vw;margin-left:calc(50% - 65vw);height:40px;display:flex;align-items:center;overflow:hidden;background:repeating-linear-gradient(-45deg,#f7c948 0 20px,#1b2232 20px 40px);border-block:2px solid #1b2232;box-shadow:0 6px 14px rgba(0,0,0,.16);transform:rotate(-1.6deg)}
+.tape.t2{transform:rotate(1.2deg);margin-top:70px}
+.tape .run{display:flex;gap:26px;padding-left:26px;flex:none;animation:run 26s linear infinite}
+.tape.t2 .run{animation-direction:reverse}
+.tape span{flex:none;font-family:var(--font-mono);font-weight:500;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;background:#f7c948;color:#1b2232;padding:3px 12px;border:1.5px solid #1b2232;border-radius:4px;white-space:nowrap}
+@keyframes run{to{transform:translateX(-50%)}}
+
+.seg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:44px;align-items:center;margin-top:40px}
+.stage{position:relative;display:grid;justify-items:center;gap:6px}
+.say{position:relative;min-height:46px;max-width:min(300px,86%);padding:10px 15px;border-radius:16px;background:var(--paper);border:1.5px solid var(--ink);font-weight:600;font-size:15px;line-height:1.35;box-shadow:0 8px 18px rgba(0,0,0,.1);opacity:0;transform:translateY(6px) scale(.96);transition:opacity .25s,transform .25s;text-align:center}
+.say.on{opacity:1;transform:none}
+.say::after{content:"";position:absolute;left:50%;bottom:-9px;width:16px;height:16px;background:var(--paper);border-right:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);transform:translateX(-50%) rotate(45deg)}
+#bobo3d{display:block;width:100%;height:440px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.nogl{display:grid;place-items:center;height:300px;font-family:var(--font-mono);color:var(--muted);text-align:center}
+.nogl b{display:block;font-size:40px;color:var(--ink)}
+.poke{font-family:var(--font-mono);font-size:11.5px;color:var(--muted);background:var(--paper);border:1px dashed var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
+.poke:hover{color:var(--accent);border-color:var(--accent)}
+.stage .sticky{position:absolute;right:-6px;bottom:52px;width:140px;font-size:21px;transform:rotate(5deg);z-index:2}
+.stage .sticky::before{content:"";position:absolute;left:50%;top:-9px;width:60px;height:18px;transform:translateX(-50%) rotate(-3deg);background:rgba(255,255,255,.55);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+.copy{display:grid;gap:18px;align-content:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;justify-self:start;font-family:var(--font-mono);font-size:12px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--muted)}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb, var(--warn) 25%, transparent);animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.copy h1{font-size:clamp(38px,5.4vw,66px);font-weight:800;letter-spacing:-.04em;line-height:.98}
+.copy h1 em{font-style:normal;color:var(--accent)}
+.lead{font-size:clamp(17px,1.9vw,20px);max-width:42ch}
+.lead b{background:linear-gradient(transparent 55%, var(--hl) 55%);font-weight:700}
+.copy :is(h1,.lead){background:color-mix(in srgb, var(--paper-bg) 88%, transparent);box-shadow:0 0 0 8px color-mix(in srgb, var(--paper-bg) 88%, transparent);border-radius:6px}
+.feat .body{padding:16px 18px 18px;display:grid;gap:8px}
+.feathead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.feat h2{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.feat p{color:var(--muted);font-size:15px}
+.state{font-family:var(--font-mono);font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.state[data-s="ok"]{color:var(--ok)}.state[data-s="wip"]{color:var(--warn)}.state[data-s="plan"]{color:var(--muted)}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.pillbtn{font-size:15px;padding:11px 20px}
+
+.prog{margin-top:84px}
+.sec-head{display:grid;justify-items:center;gap:12px;text-align:center;margin-bottom:28px}
+.sec-head h2{font-size:clamp(30px,4.4vw,48px);font-weight:800;letter-spacing:-.035em}
+.sec-head p{color:var(--muted);max-width:52ch;background:color-mix(in srgb, var(--paper-bg) 88%, transparent);box-shadow:0 0 0 7px color-mix(in srgb, var(--paper-bg) 88%, transparent);border-radius:6px}
+.label{display:inline-block;font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--muted)}
+.board{max-width:760px;margin:0 auto}
+.board ol{list-style:none;margin:0;padding:4px 0}
+.board li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 18px;border-top:1px dashed var(--line);transition:background-color .3s}
+.board li:first-child{border-top:0}
+.board .ic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;line-height:1}
+.board .what{font-weight:600}
+.board .what small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+.board .chip{font-family:var(--font-mono);font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.st-ok .ic{background:color-mix(in srgb, var(--ok) 18%, transparent);color:var(--ok)}
+.st-ok .chip{color:var(--ok)}
+.st-wip .ic{border:2px solid var(--warn);background:conic-gradient(var(--warn) 0 50%, transparent 0)}
+.st-wip .chip{color:var(--warn)}
+.st-plan .ic{border:2px dashed var(--idle)}
+.st-plan .chip{color:var(--muted)}
+.board li.here{background:color-mix(in srgb, var(--bobo) 18%, transparent)}
+.board li.here .what::after{content:"← yang kamu klik";display:inline-block;margin-left:8px;font-family:var(--font-hand);font-size:21px;font-weight:700;line-height:1;color:var(--bad);transform:rotate(-3deg)}
+.legend{margin-top:14px;text-align:center;font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+
+footer{border-top:1px solid var(--line);padding-block:26px 30px;font-size:13px;color:var(--muted)}
+footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+footer a{color:var(--accent);font-weight:600;text-decoration:none}
+
+@media (max-width:860px){
+  main.paperzone{padding-top:22px}
+  .seg{grid-template-columns:1fr;gap:6px;margin-top:22px}
+  #bobo3d{height:min(330px,82vw)}
+  .stage .sticky{width:112px;font-size:17px;right:0;bottom:44px;padding:10px 10px 12px}
+  .board li{grid-template-columns:26px minmax(0,1fr);row-gap:6px}
+  .board .chip{grid-column:2;justify-self:start}
+  .board li.here .what::after{display:block;margin:4px 0 0}
+}
+@media (prefers-reduced-motion: reduce){.tape .run,.eyebrow i{animation:none}.say{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="menubar">
+  <div class="wrap">
+    <nav class="menu" aria-label="Navigasi utama">
+      <a class="brand" href="index.html">ajarin aku</a>
+      <a href="index.html#cara">cara kerja</a>
+      <a href="index.html#kenalan">kenalan bobo</a>
+      <a href="index.html#faq">faq</a>
+    </nav>
+    <a class="logo" href="index.html" aria-label="Ajarin Aku, kembali ke beranda"><i></i><i></i></a>
+    <div class="status">
+      <button type="button" class="themebtn" id="themeBtn" aria-pressed="false" aria-label="Ganti ke mode gelap" title="Ganti ke mode gelap">
+        <svg class="ico l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="ico r" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+        <span class="knob" aria-hidden="true">
+          <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="moon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+        </span>
+      </button>
+      <a class="cta" href="index.html#kelas">coba bobo</a>
+    </div>
+  </div>
+</header>
+
+<main class="paperzone" id="top">
+  <div class="tape t1" aria-hidden="true"><div class="run"><span>segera hadir</span><span>sedang dibangun</span><span>segera hadir</span><span>bobo lagi siap-siap</span><span>segera hadir</span><span>sedang dibangun</span><span>segera hadir</span><span>bobo lagi siap-siap</span><span>segera hadir</span><span>sedang dibangun</span><span>segera hadir</span><span>bobo lagi siap-siap</span></div></div>
+
+  <div class="wrap">
+    <section class="seg" aria-labelledby="judul">
+      <div class="stage" id="stage">
+        <div class="say" id="say" aria-hidden="true"><span id="sayTxt">&nbsp;</span></div>
+        <canvas id="bobo3d" role="img" aria-label="Bobo memakai helm proyek dan memegang papan bertuliskan segera"></canvas>
+        <button type="button" class="poke" id="pokeBtn">ketuk bobo</button>
+        <div class="sticky" aria-hidden="true">tim solo belum tidur lagi lembur buat ini</div>
+      </div>
+
+      <div class="copy">
+        <span class="eyebrow"><i></i>segera hadir · sedang dibangun</span>
+        <h1 id="judul">kamu udah nggak sabar buat ngajarin <em>bobo</em>, yaa?</h1>
+        <p class="lead">Stay tuned terus, ya! Saat ini <b>Ajarin Aku masih dalam tahap pengembangan</b>, jadi fitur yang kamu klik belum bisa dipakai.</p>
+        <article class="win feat" id="feat" aria-live="polite">
+          <div class="bar"><i></i><i></i><i></i><span id="featFile">fitur.todo</span></div>
+          <div class="body">
+            <div class="feathead"><h2 id="featTitle">fitur yang kamu klik</h2><span class="state" id="featState" data-s="wip">sedang dikerjakan</span></div>
+            <p id="featDesc">Fitur ini belum siap dipakai. Kami sedang menyiapkannya, dan begitu siap, fitur ini langsung muncul di beranda.</p>
+          </div>
+        </article>
+        <div class="btns">
+          <a class="pillbtn aqua" href="index.html#kelas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>sementara itu, ajari bobo topik contoh</a>
+          <a class="pillbtn silver" href="index.html">kembali ke beranda</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="prog" aria-labelledby="progres">
+      <div class="sec-head">
+        <span class="label">papan proyek</span>
+        <h2 id="progres">sejauh mana ajarin aku?</h2>
+        <p>Kami tulis apa adanya: mana yang sudah bisa kamu coba, mana yang masih dikerjakan.</p>
+      </div>
+      <div class="win board">
+        <div class="bar"><i></i><i></i><i></i><span>progres.md · diperbarui 13 nov 2026</span></div>
+        <ol id="board">
+          <li class="st-ok"><span class="ic" aria-hidden="true">✓</span><span class="what">mengajari Bobo topik contoh di beranda<small>respons Bobo di sana masih disimulasikan</small></span><span class="chip">bisa dicoba</span></li>
+          <li class="st-ok"><span class="ic" aria-hidden="true">✓</span><span class="what">Bobo 3D dengan 17 ekspresi, plus XP</span><span class="chip">bisa dicoba</span></li>
+          <li class="st-wip" data-f="unggah"><span class="ic" aria-hidden="true"></span><span class="what">unggah materi sendiri<small>PDF, slide, atau catatan kuliah</small></span><span class="chip">sedang dikerjakan</span></li>
+          <li class="st-wip"><span class="ic" aria-hidden="true"></span><span class="what">Bobo dan Evaluator dengan Gemini, plus rapor kalibrasi</span><span class="chip">sedang dikerjakan</span></li>
+          <li class="st-plan" data-f="streak"><span class="ic" aria-hidden="true"></span><span class="what">streak, semester, dan lencana</span><span class="chip">direncanakan</span></li>
+          <li class="st-plan" data-f="dosen"><span class="ic" aria-hidden="true"></span><span class="what">ringkasan kelas untuk dosen</span><span class="chip">direncanakan</span></li>
+        </ol>
+      </div>
+      <p class="legend">✓ bisa dicoba · ◐ sedang dikerjakan · ○ direncanakan</p>
+    </section>
+  </div>
+
+  <div class="tape t2" aria-hidden="true"><div class="run"><span>segera hadir</span><span>stay tuned</span><span>segera hadir</span><span>jangan lupa mampir lagi</span><span>segera hadir</span><span>stay tuned</span><span>segera hadir</span><span>jangan lupa mampir lagi</span><span>segera hadir</span><span>stay tuned</span><span>segera hadir</span><span>jangan lupa mampir lagi</span></div></div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>ajarin aku · prototipe untuk STACK 2026 · tim solo belum tidur</span>
+    <a href="index.html">← kembali ke beranda</a>
+  </div>
+</footer>
+
+<script>
+/* notebook paper: pencil and ballpoint scribbles drawn once, used as the background of every section below the hero */
+(() => {
+  const root = document.documentElement;
+  function seeded(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+  function grainCanvas(size) {
+    const c = document.createElement("canvas"); c.width = c.height = size;
+    const g = c.getContext("2d"), img = g.createImageData(size, size);
+    for (let i = 0; i < img.data.length; i += 4) img.data[i + 3] = Math.random() < 0.45 ? 90 + Math.random() * 165 : 0;
+    g.putImageData(img, 0, 0); return c;
+  }
+  function tile(dark) {
+    const W = 1400, H = 1800;
+    const mk = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
+    const pc = mk(), ic = mk(), out = mk();
+    const P = pc.getContext("2d"), I = ic.getContext("2d"), O = out.getContext("2d");
+    const R = seeded(20261113);
+    const PEN = dark ? "205,214,228" : "60,64,76", INK = dark ? "130,168,255" : "30,64,182", RED = dark ? "255,140,126" : "205,60,50";
+    const j = a => (R() - 0.5) * a;
+    const font = s => `700 ${s}px Caveat, 'Segoe Print', 'Comic Sans MS', cursive`;
+    // pencil: several faint passes with jitter, grained later; ballpoint: one firm pass plus a little ink bleed
+    function text(ctx, t, x, y, s, rot, col, pencil) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.font = font(s);
+      if (pencil) for (let i = 0; i < 3; i++) { ctx.fillStyle = `rgba(${col},.34)`; ctx.fillText(t, j(1.6), j(1.6)); }
+      else { ctx.fillStyle = `rgba(${col},.72)`; ctx.fillText(t, 0, 0); ctx.fillStyle = `rgba(${col},.18)`; ctx.fillText(t, 0.8, 0.6); }
+      ctx.restore();
+    }
+    function line(ctx, pts, col, w, pencil) {
+      const passes = pencil ? 2 : 1;
+      for (let k = 0; k < passes; k++) {
+        ctx.beginPath();
+        pts.forEach(([x, y], i) => { const X = x + j(pencil ? 2 : 0.8), Y = y + j(pencil ? 2 : 0.8); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+        ctx.strokeStyle = `rgba(${col},${pencil ? 0.36 : 0.7})`; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke();
+      }
+      if (!pencil) { const [x, y] = pts[0]; ctx.fillStyle = `rgba(${col},.55)`; ctx.beginPath(); ctx.arc(x, y, w * 0.9, 0, Math.PI * 2); ctx.fill(); }
+    }
+    function loop(ctx, cx, cy, rx, ry, col, w, pencil, turns = 1.15) {
+      const pts = [], st = R() * 6.28;
+      for (let t = 0; t <= Math.PI * 2 * turns; t += 0.14) pts.push([cx + Math.cos(t + st) * (rx + j(4)), cy + Math.sin(t + st) * (ry + j(4))]);
+      line(ctx, pts, col, w, pencil);
+    }
+    const wave = (x, y, w, a, n) => { const p = []; for (let i = 0; i <= n; i++) p.push([x + i * w / n, y + Math.sin(i / n * Math.PI * 4) * a]); return p; };
+    const ITEMS = [
+      (x, y) => { text(P, "E = mc²", x, y + 40, 50, -0.08, PEN, true); line(I, wave(x, y + 56, 150, 4, 20), INK, 2.2, false); },
+      (x, y) => { text(P, "a² + b² = c²", x, y + 34, 40, 0.04, PEN, true); line(P, [[x + 30, y + 130], [x + 150, y + 130], [x + 30, y + 60], [x + 30, y + 130]], PEN, 2.4, true); line(P, [[x + 30, y + 116], [x + 44, y + 116], [x + 44, y + 130]], PEN, 1.6, true); },
+      (x, y) => { text(P, "∫ f(x) dx", x, y + 50, 56, -0.05, PEN, true); },
+      (x, y) => { text(I, "V = I · R", x + 14, y + 46, 42, 0.03, INK, false); line(P, [[x, y + 6], [x + 190, y + 2], [x + 194, y + 66], [x + 2, y + 70], [x, y + 6]], PEN, 2, true); },
+      (x, y) => { line(P, [[x, y + 10], [x, y + 120], [x + 230, y + 120]], PEN, 2.2, true); line(P, wave(x + 4, y + 65, 220, 34, 40), PEN, 2.4, true); text(P, "sin x", x + 150, y + 30, 30, 0, PEN, true); },
+      (x, y) => { text(I, "PENTING!!", x + 14, y + 56, 46, -0.06, RED, false); loop(I, x + 105, y + 42, 112, 40, RED, 2.4, false); },
+      (x, y) => { text(I, "O(log n)", x, y + 44, 44, 0.05, INK, false); line(I, [[x + 170, y + 30], [x + 230, y + 12], [x + 222, y + 28], [x + 230, y + 12], [x + 214, y + 6]], INK, 2.2, false); text(I, "cepet!", x + 160, y + 80, 30, -0.1, INK, false); },
+      (x, y) => { P.save(); P.translate(x + 90, y + 70); for (let i = 0; i < 3; i++) { P.rotate(Math.PI / 3); loop(P, 0, 0, 80, 24, PEN, 2, true, 1.02); } P.restore(); P.fillStyle = `rgba(${PEN},.5)`; P.beginPath(); P.arc(x + 90, y + 70, 8, 0, Math.PI * 2); P.fill(); },
+      (x, y) => { text(I, "jgn lupa!!", x, y + 48, 46, 0.07, INK, false); line(I, [[x + 4, y + 62], [x + 190, y + 66]], INK, 2, false); line(I, [[x + 10, y + 72], [x + 170, y + 76]], INK, 1.6, false); },
+      (x, y) => { text(P, "PV = nRT", x, y + 44, 46, -0.04, PEN, true); },
+      (x, y) => { loop(P, x + 70, y + 70, 56, 54, PEN, 2.4, true, 1.05); line(P, [[x + 30, y + 52], [x + 110, y + 52], [x + 110, y + 92], [x + 30, y + 92], [x + 30, y + 52]], PEN, 2.2, true); line(P, [[x + 52, y + 62], [x + 52, y + 80]], PEN, 3, true); line(P, [[x + 88, y + 62], [x + 88, y + 80]], PEN, 3, true); line(P, [[x + 76, y + 14], [x + 80, y - 10]], PEN, 2, true); text(I, "bobo :)", x + 140, y + 80, 34, -0.08, INK, false); },
+      (x, y) => { for (const [dx, dy, r] of [[20, 40, 22], [90, 20, 14], [140, 70, 18]]) { const pts = []; for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; pts.push([x + dx + Math.cos(a) * rr, y + dy + Math.sin(a) * rr]); } line(I, pts, INK, 2, false); } },
+      (x, y) => { text(P, "F = m · a", x, y + 44, 44, 0.05, PEN, true); line(P, [[x + 10, y + 80], [x + 180, y + 80], [x + 166, y + 70], [x + 180, y + 80], [x + 166, y + 90]], PEN, 2.4, true); },
+      (x, y) => { const pts = []; for (let t = 0; t <= Math.PI * 2; t += 0.12) { const s = Math.sin(t), c = Math.cos(t); pts.push([x + 60 + 32 * 16 * s ** 3 / 16, y + 60 - (13 * c - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 2.4]); } line(I, pts, RED, 2.4, false); text(I, "fisika", x + 110, y + 70, 32, -0.1, RED, false); },
+      (x, y) => { line(P, [[x, y], [x, y + 120], [x + 200, y + 120]], PEN, 2.2, true); [[20, 70], [60, 40], [100, 80], [140, 20]].forEach(([dx, dy]) => line(P, [[x + dx, y + 120], [x + dx, y + dy], [x + dx + 26, y + dy], [x + dx + 26, y + 120]], PEN, 2, true)); },
+      (x, y) => { text(I, "π ≈ 3,14", x, y + 48, 48, -0.05, INK, false); },
+      (x, y) => { const pts = []; for (let t = 0; t < 22; t += 0.2) pts.push([x + 80 + Math.cos(t) * t * 3.4, y + 70 + Math.sin(t) * t * 3]); line(P, pts, PEN, 2, true); },
+      (x, y) => { text(P, "sin²θ + cos²θ = 1", x, y + 40, 34, 0.03, PEN, true); },
+      (x, y) => { loop(P, x + 60, y + 50, 34, 38, PEN, 2.2, true, 1.02); line(P, [[x + 46, y + 86], [x + 46, y + 106], [x + 74, y + 106], [x + 74, y + 86]], PEN, 2.2, true); line(P, [[x + 50, y + 112], [x + 70, y + 112]], PEN, 2, true); for (const a of [-2.4, -1.57, -0.7]) line(P, [[x + 60 + Math.cos(a) * 50, y + 50 + Math.sin(a) * 50], [x + 60 + Math.cos(a) * 66, y + 50 + Math.sin(a) * 66]], PEN, 2, true); text(I, "aha!", x + 120, y + 60, 40, -0.08, INK, false); },
+      (x, y) => { const s = 70; line(P, [[x + 20, y + 40], [x + 20 + s, y + 40], [x + 20 + s, y + 40 + s], [x + 20, y + 40 + s], [x + 20, y + 40]], PEN, 2.2, true); line(P, [[x + 50, y + 10], [x + 50 + s, y + 10], [x + 50 + s, y + 10 + s], [x + 50, y + 10 + s], [x + 50, y + 10]], PEN, 2, true); [[0, 0], [s, 0], [s, s], [0, s]].forEach(([dx, dy]) => line(P, [[x + 20 + dx, y + 40 + dy], [x + 50 + dx, y + 10 + dy]], PEN, 2, true)); }
+    ];
+    // two bands near the page edges so the scribbles stay out from under the main text
+    const cells = [];
+    for (let k = 0; k < 8; k++) { cells.push([8 + R() * 50, 70 + k * 220 + R() * 50]); cells.push([1085 + R() * 50, 170 + k * 220 + R() * 50]); }
+    cells.forEach(([x, y], i) => ITEMS[(i * 7) % ITEMS.length](x, y));
+    P.globalCompositeOperation = "destination-out"; P.fillStyle = P.createPattern(grainCanvas(256), "repeat"); P.fillRect(0, 0, W, H); P.globalCompositeOperation = "source-over";
+    O.drawImage(pc, 0, 0); O.drawImage(ic, 0, 0);
+    return out.toDataURL("image/png");
+  }
+  function make() {
+    try {
+      root.style.setProperty("--doodle-l", `url("${tile(false)}")`);
+      root.style.setProperty("--doodle-d", `url("${tile(true)}")`);
+    } catch (e) { /* plain ruled paper still shows */ }
+  }
+  const go = () => (window.requestIdleCallback ? requestIdleCallback(make, { timeout: 1500 }) : setTimeout(make, 300));
+  if (document.fonts && document.fonts.load) Promise.all([document.fonts.load("700 40px Caveat"), document.fonts.ready]).then(go, go); else go();
+})();
+</script>
+<script>
+/* theme toggle + which feature the visitor clicked (works without WebGL) */
+(() => {
+  const $ = id => document.getElementById(id);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const root = document.documentElement, themeBtn = $("themeBtn");
+  const sysDark = matchMedia("(prefers-color-scheme: dark)");
+  const currentTheme = () => root.dataset.theme || (sysDark.matches ? "dark" : "light");
+  function showTheme() {
+    const dark = currentTheme() === "dark", label = dark ? "Ganti ke mode terang" : "Ganti ke mode gelap";
+    themeBtn.setAttribute("aria-pressed", String(dark)); themeBtn.setAttribute("aria-label", label); themeBtn.title = label;
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = dark ? "#121822" : "#fbfaf5";
+  }
+  showTheme();
+  sysDark.addEventListener && sysDark.addEventListener("change", showTheme);
+  themeBtn.addEventListener("click", () => {
+    const next = currentTheme() === "dark" ? "light" : "dark";
+    if (!reduce) { root.classList.add("theme-anim"); setTimeout(() => root.classList.remove("theme-anim"), 450); }
+    root.dataset.theme = next; showTheme();
+    try { localStorage.setItem("ajarin-theme", next); } catch (e) {}
+  });
+
+  const STATE = { ok: "bisa dicoba", wip: "sedang dikerjakan", plan: "direncanakan" };
+  const FEATS = {
+    unggah: { file: "unggah-materi.todo", title: "unggah materimu sendiri", s: "wip",
+      desc: "Nanti kamu bisa mengunggah PDF, slide, atau catatan kuliah. Ajarin Aku menyusun daftar konsep dari materimu, kamu periksa dan setujui dulu, baru Bobo mulai belajar dari penjelasanmu." },
+    dosen: { file: "ringkasan-dosen.todo", title: "ringkasan kelas untuk dosen", s: "plan",
+      desc: "Rencananya dosen bisa membagikan materi ke satu kelas, lalu melihat ringkasan miskonsepsi yang paling sering muncul, tanpa nama mahasiswa." },
+    streak: { file: "streak-lencana.todo", title: "streak, semester, dan lencana", s: "plan",
+      desc: "Naik semester, jaga streak harian, dan kumpulkan lencana dari konsep yang berhasil kamu ajarkan. XP di beranda sudah bisa dicoba; streak dan lencana masih dirakit." },
+    "": { file: "fitur.todo", title: "fitur yang kamu klik", s: "wip",
+      desc: "Fitur ini belum siap dipakai. Kami sedang menyiapkannya, dan begitu siap, fitur ini langsung muncul di beranda." }
+  };
+  function render() {
+    let key = decodeURIComponent(location.hash.slice(1)).toLowerCase();
+    if (!FEATS[key]) key = "";
+    const f = FEATS[key];
+    $("featFile").textContent = f.file; $("featTitle").textContent = f.title; $("featDesc").textContent = f.desc;
+    $("featState").dataset.s = f.s; $("featState").textContent = STATE[f.s];
+    document.querySelectorAll("#board li").forEach(li => li.classList.toggle("here", !!key && li.dataset.f === key));
+    window.__feat = key;
+    document.dispatchEvent(new CustomEvent("feat", { detail: key }));
+  }
+  addEventListener("hashchange", render);
+  render();
+})();
+</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+
+const $ = id => document.getElementById(id);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const canvas = $("bobo3d");
+
+/* ================= helpers ================= */
+class Spring {
+  constructor(x = 0, k = 120, z = 0.6) { this.x = x; this.v = 0; this.k = k; this.c = 2 * Math.sqrt(k) * z; }
+  to(target, dt) {
+    const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+    for (let i = 0; i < n; i++) { const a = this.k * (target - this.x) - this.c * this.v; this.v += a * h; this.x += this.v * h; }
+    return this.x;
+  }
+}
+const clone = o => JSON.parse(JSON.stringify(o));
+function merge(base, over) {
+  const out = clone(base);
+  (function m(a, b) { for (const key in b) { const v = b[key]; if (v && typeof v === "object" && !Array.isArray(v)) m(a[key], v); else a[key] = Array.isArray(v) ? v.slice() : v; } })(out, over || {});
+  return out;
+}
+function mixObj(a, b, s) {
+  for (const key in b) {
+    const v = b[key];
+    if (typeof v === "number") a[key] += (v - a[key]) * s;
+    else if (Array.isArray(v)) for (let i = 0; i < v.length; i++) a[key][i] += (v[i] - a[key][i]) * s;
+    else mixObj(a[key], v, s);
+  }
+}
+const ease = (dt, rate) => 1 - Math.exp(-dt * rate);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ================= renderer ================= */
+let renderer = null;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { renderer = null; }
+const HAS3D = !!renderer;
+if (HAS3D) { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setClearColor(0x000000, 0); }
+const scene = new THREE.Scene();
+const FOV = 18, CAM_D = 40;
+const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 100);
+camera.position.set(0, 0, CAM_D); camera.lookAt(0, 0, 0);
+const halfH = CAM_D * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+let VW = innerWidth, VH = innerHeight, halfW = halfH, ppu = 1;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xc4ccd8, 1.5));
+const sun = new THREE.DirectionalLight(0xffffff, 2.1); sun.position.set(6, 10, 20); scene.add(sun);
+
+const P = {
+  yellow: 0xf7c948, cream: 0xfff1d2, teal: 0x1fb3bd, teal2: 0x0f7c86, coral: 0xff7a5c, coral2: 0xe55e44,
+  pink: 0xff9db3, white: 0xfdfdfb, ink: 0x1b2232, graphite: 0x46506a, pencil: 0xffd25e, wood: 0xf1c592,
+  lead: 0x2a2f3a, mint: 0x2fc48d, amber: 0xf2a83b, red: 0xe8574a, idle: 0xb9c2d0, bright: 0xffe45c
+};
+const ramp = new THREE.DataTexture(new Uint8Array([150, 212, 255]), 3, 1, THREE.RedFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
+const olCache = new Map();
+function outlineMat(w) {
+  const key = w.toFixed(3);
+  if (!olCache.has(key)) {
+    const m = new THREE.MeshBasicMaterial({ color: P.ink, side: THREE.BackSide });
+    m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", `vec3 transformed = position + normal * ${key};`); };
+    m.customProgramCacheKey = () => "outline" + key;
+    olCache.set(key, m);
+  }
+  return olCache.get(key);
+}
+function part(parent, geo, color, o = {}) {
+  const mat = o.mat || toon(color, o.emissive ? { emissive: o.emissive, emissiveIntensity: o.ei ?? 0.4 } : {});
+  const mesh = new THREE.Mesh(geo, mat);
+  if (o.p) mesh.position.set(...o.p);
+  if (o.r) mesh.rotation.set(...o.r);
+  if (o.s) mesh.scale.set(...o.s);
+  if (o.ol !== 0) mesh.add(new THREE.Mesh(geo, outlineMat(o.ol ?? 0.03)));
+  parent.add(mesh);
+  return mesh;
+}
+const group = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+const sphere = (r, w = 32, h = 24) => new THREE.SphereGeometry(r, w, h);
+
+/* ================= face screen ================= */
+const FW = 512, FH = 256;
+const fc = document.createElement("canvas"); fc.width = FW; fc.height = FH;
+const fx = fc.getContext("2d");
+const ecv = document.createElement("canvas"); ecv.width = FW; ecv.height = FH;
+const ex = ecv.getContext("2d");
+const faceTex = new THREE.CanvasTexture(fc); faceTex.colorSpace = THREE.SRGBColorSpace; faceTex.anisotropy = 4;
+const EYE = "#7cf4f0", PINKGLOW = "#ff8fb8";
+const ES = 1.28, EC = [256, 112];
+const eyeTransform = c => c.setTransform(ES, 0, 0, ES, EC[0] * (1 - ES), EC[1] * (1 - ES));
+function pathRR(c, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath(); c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function ell(c, x, y, rx, ry) { c.beginPath(); c.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2); }
+function star(c, cx, cy, r, rot, points = 4, inner = 0.36) {
+  c.beginPath();
+  for (let i = 0; i < points * 2; i++) { const a = rot + i * Math.PI / points, rr = i % 2 ? r * inner : r; c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+  c.closePath();
+}
+function heart(c, x, y, s) {
+  c.beginPath(); c.moveTo(x, y + 0.9 * s);
+  c.bezierCurveTo(x - 1.45 * s, y + 0.05 * s, x - 0.9 * s, y - 1.05 * s, x, y - 0.38 * s);
+  c.bezierCurveTo(x + 0.9 * s, y - 1.05 * s, x + 1.45 * s, y + 0.05 * s, x, y + 0.9 * s);
+  c.closePath();
+}
+function capsuleEye(cx, cy, e, side, blinkK, hl, sparkle, t) {
+  const w = Math.max(6, e.w), h = Math.max(7, e.h * (1 - blinkK * 0.92));
+  ex.save(); ex.fillStyle = EYE;
+  pathRR(ex, cx - w / 2, cy - h / 2, w, h, w / 2); ex.fill();
+  ex.globalCompositeOperation = "destination-out";
+  if (e.lt > 0.002) { ex.save(); ex.translate(cx, cy); ex.rotate(e.tilt * side); ex.fillRect(-w * 1.6, -h * 2.5, w * 3.2, h * 2 + e.lt * h); ex.restore(); }
+  if (e.lb > 0.002) { const R = h * 0.95; ell(ex, cx, cy + h / 2 + R - e.lb * h * 1.05, w * 0.95, R); ex.fill(); }
+  ex.globalCompositeOperation = "source-atop"; ex.fillStyle = "rgba(255,255,255,.95)";
+  ell(ex, cx - w * 0.17, cy - h * 0.2, w * 0.17 * hl, w * 0.17 * hl); ex.fill();
+  ell(ex, cx + w * 0.16, cy + h * 0.13, w * 0.07 * hl, w * 0.07 * hl); ex.fill();
+  if (sparkle > 0.02) { ex.globalAlpha = sparkle; star(ex, cx + w * 0.1, cy - h * 0.24, w * 0.34, t * 2); ex.fill(); }
+  ex.restore();
+}
+function mouthPath(A, ctrl, B, N, wave, t, back) {
+  for (let i = 0; i <= N; i++) {
+    const j = back ? N - i : i, s = j / N, u = 1 - s;
+    const x = u * u * A[0] + 2 * u * s * ctrl[0] + s * s * B[0];
+    const y = u * u * A[1] + 2 * u * s * ctrl[1] + s * s * B[1] + Math.sin(j * 0.9 + t * 6) * 6 * wave * (back ? 0.5 : 1);
+    (i || back) ? fx.lineTo(x, y) : fx.moveTo(x, y);
+  }
+}
+function drawMouth(M, open, t, lx) {
+  const cx = 256 + M.dx + lx * 8, cy = 190, w = Math.max(5, M.w), c = M.c * 30, o = Math.min(1.25, Math.max(0, M.o + open));
+  const A = [cx - w, cy], B = [cx + w, cy], up = [cx, cy + c - o * 14], lo = [cx, cy + c + o * 46];
+  const build = () => { fx.beginPath(); mouthPath(A, up, B, 20, M.wave, t, false); if (o > 0.02) { mouthPath(A, lo, B, 20, M.wave, t, true); fx.closePath(); } };
+  fx.save(); fx.fillStyle = EYE; fx.strokeStyle = EYE; fx.shadowColor = EYE; fx.shadowBlur = 16; fx.lineCap = "round"; fx.lineJoin = "round"; fx.lineWidth = 10;
+  build();
+  if (o > 0.02) {
+    fx.fill();
+    if (M.tongue > 0.02) { fx.save(); fx.clip(); fx.shadowBlur = 0; fx.globalAlpha = M.tongue; fx.fillStyle = "#ff8fb0"; ell(fx, cx, cy + c + o * 20, w * 0.55, Math.max(4, 15 * o)); fx.fill(); fx.restore(); }
+    build();
+  }
+  fx.stroke();
+  if (o <= 0.06 && M.tongue > 0.05) { fx.shadowBlur = 0; fx.globalAlpha = M.tongue; fx.fillStyle = "#ff8fb0"; ell(fx, cx + w * 0.45, cy + c * 0.55 + 9, 9, 8); fx.fill(); }
+  fx.restore();
+}
+function drawFace(F, s) {
+  const { blinkK, look, talk, t } = s;
+  fx.setTransform(1, 0, 0, 1, 0, 0);
+  const g = fx.createLinearGradient(0, 0, 0, FH); g.addColorStop(0, "#1c2d4a"); g.addColorStop(1, "#0c1627");
+  fx.fillStyle = g; fx.fillRect(0, 0, FW, FH);
+  fx.fillStyle = "rgba(255,255,255,.028)"; for (let y = 0; y < FH; y += 6) fx.fillRect(0, y, FW, 2);
+  const pf = F.puff;
+  fx.fillStyle = `rgba(255,128,165,${clamp(F.blush, 0, 1)})`;
+  ell(fx, 106, 170 - pf * 4, 36 * (1 + pf * 0.45), 15 * (1 + pf * 1.1)); fx.fill();
+  ell(fx, 406, 170 - pf * 4, 36 * (1 + pf * 0.45), 15 * (1 + pf * 1.1)); fx.fill();
+  if (F.lines > 0.02) {
+    fx.save(); fx.globalAlpha = F.lines; fx.strokeStyle = "#ffc2d4"; fx.lineWidth = 4; fx.lineCap = "round";
+    for (const bx of [106, 406]) for (let i = -1; i <= 1; i++) { fx.beginPath(); fx.moveTo(bx + i * 17 - 6, 160); fx.lineTo(bx + i * 17 + 5, 179); fx.stroke(); }
+    fx.restore();
+  }
+  const lx = look[0] * 15, ly = look[1] * 10;
+  ex.setTransform(1, 0, 0, 1, 0, 0); ex.clearRect(0, 0, FW, FH); eyeTransform(ex);
+  capsuleEye(184 + lx, 110 + ly + F.L.dy, F.L, 1, blinkK, F.hl, F.g.sparkle, t);
+  capsuleEye(328 + lx, 110 + ly + F.R.dy, F.R, -1, blinkK, F.hl, F.g.sparkle, t);
+  const glyph = Math.max(F.g.star, F.g.heart, F.g.spiral, F.g.arc);
+  fx.save(); fx.shadowColor = EYE; fx.shadowBlur = 18; fx.globalAlpha = Math.max(0, 1 - glyph); fx.drawImage(ecv, 0, 0); fx.restore();
+  fx.save(); eyeTransform(fx); fx.lineCap = "round"; fx.lineJoin = "round";
+  const Lp = [184 + lx, 110 + ly], Rp = [328 + lx, 110 + ly];
+  if (F.g.star > 0.01) { fx.globalAlpha = F.g.star; fx.fillStyle = EYE; fx.shadowColor = EYE; fx.shadowBlur = 16; star(fx, Lp[0], Lp[1], 42, t * 1.6); fx.fill(); star(fx, Rp[0], Rp[1], 42, -t * 1.6); fx.fill(); }
+  if (F.g.heart > 0.01) { const hs = 30 * (1 + Math.sin(t * 8) * 0.08); fx.globalAlpha = F.g.heart; fx.fillStyle = PINKGLOW; fx.shadowColor = PINKGLOW; fx.shadowBlur = 18; heart(fx, Lp[0], Lp[1], hs); fx.fill(); heart(fx, Rp[0], Rp[1], hs); fx.fill(); }
+  if (F.g.spiral > 0.01) {
+    fx.globalAlpha = F.g.spiral; fx.strokeStyle = EYE; fx.shadowColor = EYE; fx.shadowBlur = 14; fx.lineWidth = 7;
+    for (const [px, py, dir] of [[Lp[0], Lp[1], 1], [Rp[0], Rp[1], -1]]) {
+      fx.beginPath();
+      for (let a = 0; a < Math.PI * 4.2; a += 0.2) { const r = 2 + a * 3.1, ang = a * dir + t * 5 * dir; fx.lineTo(px + Math.cos(ang) * r, py + Math.sin(ang) * r); }
+      fx.stroke();
+    }
+  }
+  if (F.g.arc > 0.01) {
+    fx.globalAlpha = F.g.arc; fx.strokeStyle = EYE; fx.shadowColor = EYE; fx.shadowBlur = 16; fx.lineWidth = 15;
+    for (const p of [Lp, Rp]) { fx.beginPath(); fx.arc(p[0], p[1] + 18, 30, Math.PI * 1.13, Math.PI * 1.87); fx.stroke(); }
+  }
+  if (F.g.tear > 0.01) {
+    fx.globalAlpha = F.g.tear; fx.fillStyle = "#a8ecff"; fx.shadowColor = "#a8ecff"; fx.shadowBlur = 10;
+    for (const [x, dir] of [[Lp[0] - 40, -1], [Rp[0] + 40, 1]]) {
+      const ty = Lp[1] + 14 + ((t * 1.6 + (dir > 0 ? 0.5 : 0)) % 1) * 26;
+      fx.beginPath(); fx.moveTo(x, ty - 12); fx.quadraticCurveTo(x + 9 * dir, ty + 2, x + 6 * dir, ty + 7); fx.arc(x, ty + 6, 7, 0.2, Math.PI - 0.2); fx.closePath(); fx.fill();
+    }
+  }
+  if (F.brow.on > 0.01) {
+    fx.globalAlpha = Math.min(1, F.brow.on); fx.strokeStyle = EYE; fx.shadowColor = EYE; fx.shadowBlur = 12; fx.lineWidth = 9;
+    for (const [p, b] of [[Lp, F.brow.L], [Rp, F.brow.R]]) { fx.save(); fx.translate(p[0], p[1] + b[0]); fx.rotate(b[1]); fx.beginPath(); fx.moveTo(-21, 0); fx.lineTo(21, 0); fx.stroke(); fx.restore(); }
+  }
+  fx.restore();
+  drawMouth(F.mouth, talk, t, look[0]);
+  fx.save(); fx.shadowColor = EYE; fx.shadowBlur = 10;
+  if (F.g.sweat > 0.01) {
+    const sy = 40 + Math.sin(t * 3) * 3; fx.globalAlpha = F.g.sweat; fx.fillStyle = "#a8ecff";
+    fx.beginPath(); fx.moveTo(446, sy); fx.quadraticCurveTo(464, sy + 28, 458, sy + 40); fx.arc(446, sy + 38, 12, 0.1, Math.PI - 0.1); fx.quadraticCurveTo(430, sy + 28, 446, sy); fx.fill();
+  }
+  if (F.g.zzz > 0.01) {
+    fx.fillStyle = EYE; fx.font = "800 30px 'JetBrains Mono', monospace";
+    for (let i = 0; i < 3; i++) { const p = (t * 0.45 + i / 3) % 1; fx.globalAlpha = Math.sin(p * Math.PI) * F.g.zzz; fx.fillText("z", 392 + p * 60 + i * 6, 96 - p * 70); }
+  }
+  fx.restore();
+  const gl = fx.createLinearGradient(0, 0, FW * 0.55, FH);
+  gl.addColorStop(0, "rgba(255,255,255,.17)"); gl.addColorStop(0.32, "rgba(255,255,255,.05)"); gl.addColorStop(0.33, "rgba(255,255,255,0)");
+  fx.fillStyle = gl; fx.fillRect(0, 0, FW, FH);
+  faceTex.needsUpdate = true;
+}
+
+/* ================= notepad page ================= */
+const pc = document.createElement("canvas"); pc.width = 210; pc.height = 270;
+const px = pc.getContext("2d");
+const padTex = new THREE.CanvasTexture(pc); padTex.colorSpace = THREE.SRGBColorSpace; padTex.anisotropy = 4;
+let padNotes = ["V = I × R"];
+function drawPad() {
+  px.fillStyle = "#fffdf6"; px.fillRect(0, 0, 210, 270);
+  px.strokeStyle = "rgba(60,120,200,.25)"; px.lineWidth = 1.5;
+  for (let y = 58; y < 270; y += 26) { px.beginPath(); px.moveTo(0, y); px.lineTo(210, y); px.stroke(); }
+  px.strokeStyle = "rgba(232,87,74,.45)"; px.beginPath(); px.moveTo(30, 0); px.lineTo(30, 270); px.stroke();
+  px.fillStyle = "#1b2232"; px.font = "600 25px Caveat, 'Segoe Print', cursive"; px.fillText("catatan bobo", 40, 40);
+  let y = 78;
+  for (const n of padNotes.slice(-7)) { px.fillStyle = "#1f9d55"; px.fillText("✓", 38, y); px.fillStyle = "#1b2232"; px.fillText(n, 60, y); y += 26; }
+  padTex.needsUpdate = true;
+}
+drawPad();
+
+/* ================= Bobo, built from primitives ================= */
+const bobo = group(scene);
+const squash = group(bobo);
+for (const sx of [-1, 1]) {
+  part(squash, new THREE.CapsuleGeometry(0.15, 0.16, 6, 16), P.cream, { p: [sx * 0.24, 0.32, 0] });
+  part(squash, sphere(0.21, 24, 16), P.teal2, { p: [sx * 0.26, 0.11, 0.07], s: [1, 0.62, 1.3] });
+}
+const torso = group(squash, 0, 0.45, 0);
+part(torso, sphere(0.58), P.cream, { p: [0, 0.42, 0], s: [1, 0.95, 0.9] });
+part(torso, new THREE.TorusGeometry(0.3, 0.075, 12, 36), P.teal, { p: [0, 0.92, 0], r: [Math.PI / 2, 0, 0] });
+part(torso, new RoundedBoxGeometry(0.82, 0.8, 0.36, 4, 0.14), P.coral, { p: [0, 0.48, -0.5] });
+part(torso, new RoundedBoxGeometry(0.56, 0.34, 0.14, 3, 0.06), P.coral2, { p: [0, 0.32, -0.72], ol: 0.02 });
+for (const sx of [-1, 1]) part(torso, new THREE.CapsuleGeometry(0.05, 0.42, 4, 10), P.coral, { p: [sx * 0.31, 0.5, 0.42], r: [-0.32, 0, sx * 0.08], ol: 0.018 });
+part(torso, new THREE.TorusGeometry(0.2, 0.022, 8, 28, Math.PI), P.teal2, { p: [0, 0.86, 0.43], r: [-0.42, 0, Math.PI], ol: 0.012 });
+part(torso, new RoundedBoxGeometry(0.26, 0.32, 0.035, 2, 0.035), P.white, { p: [0, 0.54, 0.535], r: [-0.12, 0, 0], ol: 0.016 });
+part(torso, new RoundedBoxGeometry(0.1, 0.11, 0.02, 2, 0.02), P.teal, { p: [-0.05, 0.58, 0.555], r: [-0.12, 0, 0], ol: 0 });
+part(torso, new RoundedBoxGeometry(0.2, 0.035, 0.02, 2, 0.012), P.idle, { p: [0, 0.47, 0.555], r: [-0.12, 0, 0], ol: 0 });
+const arms = {};
+for (const [key, sx] of [["L", -1], ["R", 1]]) {
+  const sh = group(torso, sx * 0.5, 0.72, 0.02);
+  part(sh, new THREE.CapsuleGeometry(0.11, 0.24, 6, 14), P.cream, { p: [0, -0.2, 0] });
+  part(sh, new THREE.TorusGeometry(0.105, 0.035, 8, 20), P.teal, { p: [0, -0.34, 0], r: [Math.PI / 2, 0, 0], ol: 0.015 });
+  const hand = group(sh, 0, -0.45, 0);
+  part(hand, sphere(0.16, 20, 14), P.yellow);
+  arms[key] = { sh, hand };
+}
+const neck = group(torso, 0, 0.98, 0);
+const headPivot = group(neck);
+headPivot.rotation.order = "YXZ";
+const head = part(headPivot, sphere(1, 48, 32), P.yellow, { p: [0, 0.92, 0], s: [1.16, 0.98, 1.02] });
+const VWd = 1.95, VHd = 1.06, VC = Math.PI / 2 + 0.08;
+part(head, new THREE.SphereGeometry(1.008, 48, 20, Math.PI / 2 - (VWd + 0.13) / 2, VWd + 0.13, VC - (VHd + 0.13) / 2, VHd + 0.13), 0, { mat: new THREE.MeshBasicMaterial({ color: P.ink }), ol: 0 });
+part(head, new THREE.SphereGeometry(1.017, 48, 20, Math.PI / 2 - VWd / 2, VWd, VC - VHd / 2, VHd), 0, { mat: new THREE.MeshBasicMaterial({ map: faceTex, toneMapped: false }), ol: 0 });
+for (const sx of [-1, 1]) {
+  part(headPivot, sphere(0.3, 24, 16), P.teal, { p: [sx * 1.12, 0.92, 0], s: [0.42, 1, 1] });
+  part(headPivot, sphere(0.17, 20, 12), P.cream, { p: [sx * 1.22, 0.92, 0], s: [0.4, 1, 1], ol: 0.02 });
+}
+const tuft = part(headPivot, new THREE.TorusGeometry(0.11, 0.04, 8, 18, Math.PI * 1.4), P.yellow, { p: [-0.32, 1.86, 0.12], r: [0, 0, 0.9], ol: 0.018 });
+const antBase = group(headPivot, 0.12, 1.86, 0);
+part(antBase, sphere(0.11, 16, 12), P.teal2, { s: [1, 0.6, 1] });
+const antPivot = group(antBase, 0, 0.02, 0);
+part(antPivot, new THREE.CylinderGeometry(0.03, 0.035, 0.42, 10), P.graphite, { p: [0, 0.22, 0], ol: 0.015 });
+const bulb = part(antPivot, sphere(0.13, 20, 14), P.teal, { p: [0, 0.48, 0], emissive: P.teal, ei: 0.35 });
+const pad = group(torso);
+part(pad, new RoundedBoxGeometry(0.5, 0.64, 0.05, 2, 0.03), P.coral, { ol: 0.02 });
+part(pad, new THREE.PlaneGeometry(0.43, 0.55), 0, { p: [0, -0.02, 0.027], mat: new THREE.MeshBasicMaterial({ map: padTex }), ol: 0 });
+for (let i = 0; i < 5; i++) part(pad, new THREE.TorusGeometry(0.034, 0.011, 6, 14), P.graphite, { p: [-0.16 + i * 0.08, 0.31, 0], r: [0, Math.PI / 2, 0], ol: 0 });
+const pencil = group(torso);
+part(pencil, new THREE.CylinderGeometry(0.04, 0.04, 0.36, 12), P.pencil, { ol: 0.012 });
+part(pencil, new THREE.ConeGeometry(0.04, 0.1, 12), P.wood, { p: [0, -0.23, 0], r: [Math.PI, 0, 0], ol: 0.012 });
+part(pencil, new THREE.ConeGeometry(0.016, 0.035, 8), P.lead, { p: [0, -0.275, 0], r: [Math.PI, 0, 0], ol: 0 });
+part(pencil, new THREE.CylinderGeometry(0.043, 0.043, 0.04, 12), P.graphite, { p: [0, 0.2, 0], ol: 0.012 });
+part(pencil, new THREE.CylinderGeometry(0.042, 0.042, 0.07, 12), P.pink, { p: [0, 0.25, 0], ol: 0.012 });
+// contact shadow facing the camera, kept on the ground while hopping
+const scv = document.createElement("canvas"); scv.width = scv.height = 128;
+{ const g = scv.getContext("2d"), r = g.createRadialGradient(64, 64, 2, 64, 64, 64); r.addColorStop(0, "rgba(20,28,45,.32)"); r.addColorStop(1, "rgba(20,28,45,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(scv), transparent: true, depthWrite: false }));
+shadow.position.set(0, 0.02, -0.4); bobo.add(shadow);
+// dizzy stars
+const ring = group(headPivot, 0, 2.0, 0);
+const ringStars = [0, 1, 2].map(i => {
+  const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), toon(P.bright, { emissive: P.bright, emissiveIntensity: 0.4 }));
+  m.add(new THREE.Mesh(m.geometry, outlineMat(0.02)));
+  const a = i / 3 * Math.PI * 2; m.position.set(Math.cos(a) * 0.85, 0, Math.sin(a) * 0.85); ring.add(m); return m;
+});
+ring.visible = false;
+// emote icon
+const emC = document.createElement("canvas"); emC.width = emC.height = 256;
+const em = emC.getContext("2d");
+const emTex = new THREE.CanvasTexture(emC); emTex.colorSpace = THREE.SRGBColorSpace;
+const emote = new THREE.Sprite(new THREE.SpriteMaterial({ map: emTex, transparent: true, depthWrite: false }));
+emote.position.set(0.72, 2.2, 0.35); emote.scale.setScalar(0.001); emote.visible = false; headPivot.add(emote);
+function drawEmote(kind) {
+  const INK = "#1b2232";
+  em.clearRect(0, 0, 256, 256); em.lineJoin = "round"; em.lineCap = "round"; em.textAlign = "center"; em.textBaseline = "middle";
+  const text = (s, size, fill, rot = 0) => { em.save(); em.translate(128, 132); em.rotate(rot); em.font = `800 ${size}px 'Bricolage Grotesque', system-ui, sans-serif`; em.lineWidth = 18; em.strokeStyle = INK; em.strokeText(s, 0, 0); em.fillStyle = fill; em.fillText(s, 0, 0); em.restore(); };
+  switch (kind) {
+    case "!": text("!", 200, "#ff7a5c"); break;
+    case "?": text("?", 190, "#1fb3bd"); break;
+    case "zz": text("Zz", 130, "#a8ecff", -0.12); break;
+    case "haha": text("haha", 92, "#f7c948", -0.16); break;
+    case "dots":
+      em.lineWidth = 10; em.strokeStyle = INK; em.fillStyle = "#ffffff";
+      pathRR(em, 30, 62, 196, 112, 56); em.fill(); em.stroke();
+      ell(em, 50, 198, 15, 15); em.fill(); em.stroke(); ell(em, 26, 228, 9, 9); em.fill(); em.stroke();
+      em.fillStyle = INK; for (const x of [84, 128, 172]) { ell(em, x, 118, 13, 13); em.fill(); }
+      break;
+    case "heart": em.lineWidth = 12; em.strokeStyle = INK; em.fillStyle = "#ff6b8f"; heart(em, 128, 132, 72); em.fill(); em.stroke(); em.fillStyle = "rgba(255,255,255,.75)"; ell(em, 98, 100, 14, 10); em.fill(); break;
+    case "anger":
+      for (const [w, col] of [[30, INK], [16, "#e8574a"]]) {
+        em.lineWidth = w; em.strokeStyle = col;
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const a = Math.atan2(-sy, -sx); em.beginPath(); em.arc(128 + sx * 64, 128 + sy * 64, 48, a - 0.72, a + 0.72); em.stroke(); }
+      }
+      break;
+    case "bulb":
+      em.lineWidth = 12; em.strokeStyle = INK;
+      for (let i = 0; i < 7; i++) { const a = -Math.PI + 0.25 + i * (Math.PI - 0.5) / 6; em.beginPath(); em.moveTo(128 + Math.cos(a) * 92, 108 + Math.sin(a) * 92); em.lineTo(128 + Math.cos(a) * 118, 108 + Math.sin(a) * 118); em.stroke(); }
+      em.fillStyle = "#ffe45c"; ell(em, 128, 108, 60, 60); em.fill(); em.stroke();
+      em.fillStyle = "#b9c2d0"; pathRR(em, 98, 162, 60, 46, 10); em.fill(); em.stroke();
+      em.fillStyle = "rgba(255,255,255,.8)"; ell(em, 106, 88, 14, 20); em.fill();
+      break;
+    case "spark":
+      em.lineWidth = 12; em.strokeStyle = INK; em.fillStyle = "#ffe45c";
+      star(em, 118, 132, 92, -Math.PI / 2, 4, 0.34); em.fill(); em.stroke();
+      em.fillStyle = "#7cf4f0"; star(em, 200, 62, 38, -Math.PI / 2, 4, 0.34); em.fill(); em.stroke();
+      break;
+  }
+  emTex.needsUpdate = true;
+}
+// sparkles + the concept "courier"
+const sparkGeo = new THREE.OctahedronGeometry(0.07);
+const sparks = Array.from({ length: 28 }, (_, i) => {
+  const m = new THREE.Mesh(sparkGeo, toon([P.yellow, P.mint, P.coral, P.teal][i % 4], { emissive: [P.yellow, P.mint, P.coral, P.teal][i % 4], emissiveIntensity: 0.5 }));
+  m.visible = false; scene.add(m); return { m, v: new THREE.Vector3(), life: 0, s: 1 };
+});
+function burst(pos, n = 10, scale = 1) {
+  let k = 0;
+  for (const s of sparks) {
+    if (s.life > 0 || k >= n) continue;
+    s.m.position.copy(pos); s.v.set((Math.random() - 0.5) * 3.4, 1.6 + Math.random() * 2.2, (Math.random() - 0.5) * 1.5).multiplyScalar(scale);
+    s.life = 1; s.s = scale; s.m.visible = true; k++;
+  }
+}
+const courier = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), toon(P.mint, { emissive: P.mint, emissiveIntensity: 0.6 }));
+courier.add(new THREE.Mesh(courier.geometry, outlineMat(0.025)));
+courier.visible = false; scene.add(courier);
+
+/* ================= expressions ================= */
+const FACE_DEF = {
+  L: { w: 50, h: 78, lt: 0, tilt: 0, lb: 0, dy: 0 }, R: { w: 50, h: 78, lt: 0, tilt: 0, lb: 0, dy: 0 },
+  look: [0, 0], lock: 0, hl: 1, brow: { on: 0, L: [-62, 0], R: [-62, 0] },
+  mouth: { w: 22, c: 0.6, o: 0, wave: 0, tongue: 0, dx: 0 }, blush: 0.42, puff: 0, lines: 0,
+  g: { star: 0, heart: 0, spiral: 0, arc: 0, tear: 0, sweat: 0, zzz: 0, sparkle: 0 }
+};
+const POSE_DEF = { tilt: 0, nod: 0, turn: 0, lean: 0, aL: [0.05, -0.18], aR: [0.05, 0.18] };
+const FX_DEF = { nodOsc: 0, wobble: 0, circle: 0, shake: 0, sway: 0, pump: 0, scratch: 0, wave: 0 };
+const GROUPS = ["dasar", "saat kamu menjelaskan", "saat bobo belajar", "kepribadian"];
+const MOODS = {
+  neutral:   { g: 0, label: "netral", cap: "Diam menunggu. Sesekali melirik, memiringkan kepala, atau berkedip dua kali.", line: "Aku siap diajarin!" },
+  listening: { g: 0, label: "dengerin", cap: "Muncul saat kamu sedang mengetik penjelasan. Bobo mengangguk pelan.", line: "Oke oke, aku dengerin…",
+    face: { L: { w: 54, h: 84 }, R: { w: 54, h: 84 }, brow: { on: 0.8, L: [-62, -0.12], R: [-62, 0.12] }, mouth: { w: 18, c: 0.6 } },
+    pose: { tilt: -0.06, nod: 0.06, lean: 0.14, aL: [-0.45, 0.3], aR: [-0.45, -0.3] }, fx: { nodOsc: 0.07 }, bulb: "teal" },
+  thinking:  { g: 0, label: "mikir", cap: "Muncul saat Evaluator sedang menilai penjelasanmu.", line: "Hmm, bentar… aku mikir dulu.",
+    face: { L: { lt: 0.32, dy: -6 }, R: { lt: 0.32, dy: -6 }, look: [0.6, -0.7], lock: 1, brow: { on: 0.9, L: [-54, 0.08], R: [-66, 0.22] }, mouth: { w: 18, c: -0.1, wave: 0.5, dx: 10 } },
+    pose: { tilt: -0.16, nod: -0.14, aL: [-0.55, 0.4], aR: [-2.0, -0.42] }, emote: "dots", bulb: "pulse" },
+  sleepy:    { g: 0, label: "ngantuk", cap: "Muncul kalau sesi didiamkan terlalu lama.", line: "Zzz… jelasin lagi dong…",
+    face: { L: { lt: 0.86, dy: 8 }, R: { lt: 0.86, dy: 8 }, mouth: { w: 9, c: 0, o: 0.3 }, blush: 0.25, g: { zzz: 1 } },
+    pose: { tilt: 0.2, nod: 0.34, lean: 0.06, aL: [0.05, -0.06], aR: [0.05, 0.06] }, emote: "zz", bulb: "idle" },
+  curious:   { g: 1, label: "penasaran", cap: "Muncul saat Bobo bertanya balik soal penjelasanmu.", line: "Eh, itu maksudnya gimana?",
+    face: { L: { w: 44, h: 66, dy: 4 }, R: { w: 58, h: 90, dy: -4 }, brow: { on: 1, L: [-48, 0], R: [-74, 0.28] }, mouth: { w: 10, c: 0, o: 0.45, dx: 6 } },
+    pose: { tilt: 0.22, nod: -0.05, lean: 0.08, aL: [0, -0.2], aR: [-0.7, -0.15] } },
+  confused:  { g: 1, label: "bingung", cap: "Muncul saat penjelasanmu belum jelas atau melompat langkah.", line: "Lho? Kok beda sama yang aku tahu?",
+    face: { L: { w: 42, h: 60, dy: 6 }, R: { w: 60, h: 92, dy: -6 }, brow: { on: 1, L: [-44, 0.32], R: [-74, 0.3] }, mouth: { w: 26, c: 0, wave: 1 }, g: { sweat: 1 } },
+    pose: { tilt: 0.26, lean: -0.03, aL: [0, -0.25], aR: [0.1, 2.5] }, fx: { wobble: 0.06, scratch: 1 }, emote: "?", bulb: "red" },
+  suspicious:{ g: 1, label: "curiga", cap: "Muncul saat kamu memberi klaim tanpa alasan. Bobo melirik sambil menyipit.", line: "Hmm… yakin? Kok bisa gitu?",
+    face: { L: { lt: 0.52, tilt: 0.22 }, R: { lt: 0.24, tilt: -0.1 }, look: [0.8, 0.05], lock: 0.85, brow: { on: 1, L: [-40, 0.25], R: [-62, -0.05] }, mouth: { w: 16, c: -0.2, dx: 18 }, blush: 0.2 },
+    pose: { tilt: -0.1, nod: 0.06, turn: -0.22, lean: -0.05, aL: [-0.55, 0.45], aR: [-1.7, -0.35] }, bulb: "amber" },
+  dizzy:     { g: 1, label: "pusing", cap: "Muncul saat penjelasanmu terlalu panjang atau penuh istilah.", line: "Kebanyakan istilah… aku pusing…",
+    face: { mouth: { w: 24, c: -0.1, wave: 1, o: 0.15 }, blush: 0.3, g: { spiral: 1 } },
+    pose: { aL: [0.1, -0.45], aR: [0.1, 0.45] }, fx: { circle: 0.12 }, ring: true, bulb: "idle" },
+  pouty:     { g: 1, label: "ngambek", cap: "Muncul saat kamu menjawab \"pokoknya gitu\" tanpa alasan.", line: "Ih, kasih alasannya dong!",
+    face: { L: { lt: 0.4, tilt: 0.35 }, R: { lt: 0.4, tilt: -0.35 }, look: [-0.7, 0], lock: 0.7, brow: { on: 1, L: [-46, 0.4], R: [-46, -0.4] }, mouth: { w: 12, c: -0.5 }, puff: 1, blush: 0.75 },
+    pose: { tilt: 0.08, nod: -0.1, turn: 0.42, lean: -0.04, aL: [-1.25, 0.95], aR: [-1.25, -0.95] }, emote: "anger", bulb: "red" },
+  surprised: { g: 2, label: "kaget", cap: "Muncul saat penjelasanmu bertentangan dengan keyakinan Bobo.", line: "Hah?! Masa sih?",
+    face: { L: { w: 62, h: 96 }, R: { w: 62, h: 96 }, hl: 1.25, brow: { on: 1, L: [-80, -0.1], R: [-80, 0.1] }, mouth: { w: 17, c: 0, o: 0.9 }, blush: 0.3 },
+    pose: { nod: -0.12, lean: -0.16, aL: [-0.5, -1.1], aR: [-0.5, 1.1] }, hop: { v: 2.3, n: 1, every: 1 }, kick: 7, emote: "!", bulb: "amber" },
+  aha:       { g: 2, label: "aha!", cap: "Muncul saat miskonsepsi Bobo berhasil kamu luruskan.", line: "Ooh! Aku ngerti salahku di mana!",
+    face: { L: { w: 58, h: 92 }, R: { w: 58, h: 92 }, brow: { on: 1, L: [-76, -0.12], R: [-76, 0.12] }, mouth: { w: 30, c: 0.9, o: 0.55, tongue: 0.6 }, g: { sparkle: 1 } },
+    pose: { tilt: -0.05, nod: -0.18, aL: [0, -0.2], aR: [0, 2.95] }, burst: 10, emote: "bulb", bulb: "bright" },
+  happy:     { g: 2, label: "paham", cap: "Muncul saat Evaluator menilai sebuah konsep sudah benar.", line: "Ooh! Aku paham sekarang!",
+    face: { mouth: { w: 34, c: 0.8, o: 0.8, tongue: 1 }, blush: 0.85, g: { arc: 1 } },
+    pose: { nod: -0.12, aL: [0, -2.55], aR: [0, 2.55] }, fx: { wave: 1 }, hop: { v: 3.4, n: 3, every: 0.62 }, burst: 12, bulb: "mint" },
+  embarrassed:{ g: 2, label: "malu", cap: "Muncul setelah Bobo sadar dia tadi salah.", line: "Hehe… ternyata aku keliru ya.",
+    face: { L: { w: 46, h: 70, lb: 0.42 }, R: { w: 46, h: 70, lb: 0.42 }, look: [-0.6, 0.35], lock: 0.9, mouth: { w: 14, c: 0.45, wave: 0.6, dx: -8 }, blush: 1, lines: 1, g: { sweat: 0.7 } },
+    pose: { tilt: 0.22, nod: 0.16, turn: -0.15, aL: [-0.6, 0.5], aR: [0.35, 2.35] }, fx: { sway: 0.05 }, bulb: "pink" },
+  love:      { g: 2, label: "kagum", cap: "Muncul saat penjelasanmu sangat jelas dan lengkap.", line: "Penjelasanmu keren banget!",
+    face: { mouth: { w: 24, c: 0.8, o: 0.45, tongue: 0.4 }, blush: 0.9, g: { heart: 1 } },
+    pose: { tilt: 0.1, lean: 0.12, aL: [-1.55, 0.55], aR: [-1.55, -0.55] }, fx: { sway: 0.07 }, emote: "heart", bulb: "pink" },
+  proud:     { g: 3, label: "sok yakin", cap: "Muncul saat Bobo membela miskonsepsinya. Lucu karena dia justru salah.", line: "Gampang! Aku pasti benar!",
+    face: { mouth: { w: 30, c: 0.75, o: 0.18 }, blush: 0.6, g: { star: 1 } },
+    pose: { tilt: 0.08, nod: -0.2, lean: -0.12, aL: [0.35, -0.6], aR: [0.35, 0.6] }, bulb: "amber" },
+  excited:   { g: 3, label: "semangat", cap: "Muncul di awal sesi atau saat topik baru dimulai.", line: "Siap belajar! Ayo mulai!",
+    face: { L: { w: 58, h: 90 }, R: { w: 58, h: 90 }, brow: { on: 0.8, L: [-74, -0.1], R: [-74, 0.1] }, mouth: { w: 30, c: 0.9, o: 0.65, tongue: 0.5 }, blush: 0.7, g: { sparkle: 1 } },
+    pose: { lean: 0.05, aL: [-0.3, -0.7], aR: [-0.5, 1.0] }, fx: { pump: 1 }, hop: { v: 2.5, n: 3, every: 0.72 }, burst: 8, emote: "spark", bulb: "mint" },
+  laughing:  { g: 3, label: "ketawa", cap: "Muncul saat kamu memakai contoh yang lucu.", line: "Hahaha! Contohnya lucu banget!",
+    face: { mouth: { w: 44, c: 0.9, o: 1.2, tongue: 1 }, blush: 0.95, g: { arc: 1, tear: 1 } },
+    pose: { tilt: 0.05, nod: -0.2, aL: [-0.6, 0.45], aR: [-0.6, -0.45] }, fx: { shake: 1 }, emote: "haha", bulb: "mint" },
+  write:     { g: -1, label: "menulis",
+    face: { L: { lt: 0.36, dy: 16 }, R: { lt: 0.36, dy: 16 }, look: [-0.3, 0.6], lock: 1, mouth: { w: 16, c: 0.5, tongue: 0.8 } },
+    pose: { tilt: 0.05, nod: 0.18, lean: 0.1, aL: [-1.2, 0.5], aR: [-1.15, -0.55] }, bulb: "pulse" },
+  fly:       { g: -1, label: "terbang",
+    face: { L: { w: 56, h: 88 }, R: { w: 56, h: 88 }, mouth: { w: 22, c: 0.8, o: 0.5, tongue: 0.3 }, blush: 0.7, g: { sparkle: 0.6 } },
+    pose: { nod: -0.1, lean: 0.22, aL: [0, -2.7], aR: [0, 2.7] }, bulb: "mint" },
+  point:     { g: -1, label: "menunjuk",
+    face: { L: { w: 54, h: 84 }, R: { w: 54, h: 84 }, look: [0.85, 0.1], lock: 0.85, brow: { on: 0.8, L: [-66, -0.1], R: [-66, 0.1] }, mouth: { w: 20, c: 0.7 } },
+    pose: { tilt: 0.08, turn: 0.3, aR: [-0.25, 1.42] }, bulb: "teal" }
+};
+for (const m of Object.values(MOODS)) { m.F = merge(FACE_DEF, m.face); m.Pz = merge(POSE_DEF, m.pose); m.X = merge(FX_DEF, m.fx); }
+const BULB = { teal: P.teal, pulse: P.teal, red: P.red, amber: P.amber, mint: P.mint, pink: P.pink, idle: P.idle, bright: P.bright };
+
+/* ================= rig state ================= */
+const F = clone(MOODS.neutral.F);
+const amp = clone(FX_DEF);
+const S = {
+  tilt: new Spring(0, 90, 0.55), nod: new Spring(0, 90, 0.55), turn: new Spring(0, 70, 0.7), lean: new Spring(0, 80, 0.6),
+  aLx: new Spring(0.05, 110, 0.5), aLz: new Spring(-0.18, 110, 0.5), aRx: new Spring(0.05, 110, 0.5), aRz: new Spring(0.18, 110, 0.5),
+  body: new Spring(0, 40, 0.8), padK: new Spring(0, 120, 0.8)
+};
+const SQ = new Spring(1, 260, 0.36), EMS = new Spring(0, 220, 0.42);
+const PX = new Spring(0, 55, 0.8), PY = new Spring(0, 55, 0.8), PS = new Spring(1, 50, 0.85);
+let emoteKind = null, emoteWant = null, ringAmp = 0;
+let hopY = 0, vy = 0, antic = 0, hopsLeft = 0, hopTimer = 0, hopV = 3, hopEvery = 0.6;
+let writing = 0, breathe = 0;
+const bulbCol = new THREE.Color(P.teal), bulbTarget = new THREE.Color(P.teal);
+const qIdlePad = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.85, 0.08));
+const qWritePad = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.55, 0.15, 0.05));
+const offIdlePad = new THREE.Vector3(-0.1, 0.04, 0.13), offWritePad = new THREE.Vector3(0.27, -0.1, 0.28);
+const dirIdlePen = new THREE.Vector3(0.12, -0.55, 0.82).normalize(), dirWritePen = new THREE.Vector3(-0.78, -0.4, 0.48).normalize();
+const DOWN = new THREE.Vector3(0, -1, 0);
+const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+
+function applyRig(t, hl, lock) {
+  const tilt = S.tilt.x + Math.sin(t * 4.5) * amp.wobble + Math.sin(t * 3.2) * amp.circle;
+  const nod = S.nod.x + Math.sin(t * 4) * amp.nodOsc + Math.cos(t * 3.2) * amp.circle * 0.7 + Math.sin(t * 14) * amp.shake * 0.05 - hl[1] * 0.14 * (1 - lock * 0.7);
+  const turn = S.turn.x + hl[0] * 0.38 * (1 - lock * 0.7) + Math.sin(t * 2.2) * amp.sway * 0.6;
+  headPivot.rotation.set(nod, turn, tilt);
+  torso.rotation.x = S.lean.x;
+  bobo.rotation.y = S.body.x;
+  let aLx = S.aLx.x, aLz = S.aLz.x, aRx = S.aRx.x, aRz = S.aRz.x;
+  aRz += Math.sin(t * 14) * 0.12 * amp.scratch; aRx += Math.sin(t * 14 + 1) * 0.1 * amp.scratch;
+  aRz += (Math.sin(t * 9) * 0.5 + 0.15) * amp.pump; aRx -= Math.max(0, Math.sin(t * 9)) * 0.4 * amp.pump; aLz -= Math.max(0, Math.sin(t * 9 + Math.PI)) * 0.35 * amp.pump;
+  aLz += Math.sin(t * 9) * 0.15 * amp.wave; aRz -= Math.sin(t * 9) * 0.15 * amp.wave;
+  aLz += Math.sin(t * 16) * 0.06 * amp.shake; aRz -= Math.sin(t * 16) * 0.06 * amp.shake;
+  if (writing > 0) { aRz += Math.sin(t * 22) * 0.08; aRx += Math.sin(t * 11) * 0.06; }
+  arms.L.sh.rotation.set(aLx, 0, aLz); arms.R.sh.rotation.set(aRx, 0, aRz);
+  const sq = SQ.x, side = 1 / Math.sqrt(Math.max(0.5, sq));
+  squash.scale.set(side - breathe * 0.4, sq + breathe, side - breathe * 0.4);
+  squash.rotation.z = Math.sin(t * 1.1) * 0.025 + Math.sin(t * 2.2) * amp.sway + Math.sin(t * 3.2) * amp.circle * 0.3 + clamp(-PX.v * 0.00012, -0.25, 0.25);
+  const padK = clamp(S.padK.x, 0, 1);
+  bobo.updateMatrixWorld(true);
+  arms.L.hand.getWorldPosition(vA); torso.worldToLocal(vA);
+  pad.position.copy(vA).add(vB.copy(offIdlePad).lerp(offWritePad, padK));
+  pad.quaternion.copy(qIdlePad).slerp(qWritePad, padK);
+  arms.R.hand.getWorldPosition(vA); torso.worldToLocal(vA);
+  vB.copy(dirIdlePen).lerp(dirWritePen, padK).normalize();
+  pencil.quaternion.setFromUnitVectors(DOWN, vB);
+  pencil.position.copy(vA).addScaledVector(vB, 0.1);
+  shadow.position.y = 0.02 - hopY;
+  const shd = 1 - Math.min(hopY, 0.5) * 0.9; shadow.scale.set(shd, shd, 1); shadow.material.opacity = shd;
+}
+
+/* ================= this page: Bobo in a hard hat, holding a "segera!" sign ================= */
+pad.visible = false; pencil.visible = false; tuft.visible = false;
+
+// hard hat, pushed back a little so the face stays clear; the antenna pokes through the top
+const HAT = 0xff9a2e, HAT2 = 0xe9790f;
+const hat = group(headPivot, 0, 0.92, 0); hat.rotation.x = -0.1;
+const hatS = group(hat); hatS.scale.set(1.16, 0.98, 1.02);
+part(hatS, new THREE.SphereGeometry(1.075, 48, 20, 0, Math.PI * 2, 0, 0.98), HAT);
+part(hatS, new THREE.CylinderGeometry(1, 1, 0.055, 56), HAT2, { p: [0, 0.6, 0.1], s: [1.04, 1, 1.08], ol: 0.02 });
+{ const rg = group(hatS); rg.rotation.y = Math.PI / 2; part(rg, new THREE.TorusGeometry(1.08, 0.065, 10, 40, 1.4), HAT2, { r: [0, 0, 0.87], ol: 0.02 }); }
+
+// the sign: a wooden board with a printed face, held in front of the belly
+const SW = 640, SH = 350;
+const signC = document.createElement("canvas"); signC.width = SW; signC.height = SH;
+const signTex = new THREE.CanvasTexture(signC); signTex.colorSpace = THREE.SRGBColorSpace; signTex.anisotropy = 4;
+function drawSign() {
+  const g = signC.getContext("2d");
+  g.fillStyle = "#fffaf0"; g.fillRect(0, 0, SW, SH);
+  const stripe = (y, h) => {
+    g.save(); g.beginPath(); g.rect(0, y, SW, h); g.clip();
+    g.fillStyle = "#f7c948"; g.fillRect(0, y, SW, h); g.fillStyle = "#1b2232";
+    for (let x = -h; x < SW + h; x += 52) { g.beginPath(); g.moveTo(x, y + h); g.lineTo(x + 26, y + h); g.lineTo(x + 26 + h, y); g.lineTo(x + h, y); g.closePath(); g.fill(); }
+    g.restore();
+  };
+  stripe(0, 42); stripe(SH - 42, 42);
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillStyle = "#1b2232"; g.font = "800 138px 'Bricolage Grotesque', system-ui, sans-serif"; g.fillText("segera!", SW / 2, SH / 2 - 18);
+  g.fillStyle = "#0f7c86"; g.font = "700 60px Caveat, 'Segoe Print', cursive"; g.fillText("lagi dibangun ~", SW / 2, SH / 2 + 82);
+  signTex.needsUpdate = true;
+}
+drawSign();
+const sign = group(torso);
+const signTiltG = group(sign);
+part(signTiltG, new RoundedBoxGeometry(1.38, 0.8, 0.06, 2, 0.03), P.wood, { ol: 0.022 });
+part(signTiltG, new THREE.PlaneGeometry(1.3, 1.3 * SH / SW), 0, { p: [0, 0, 0.032], mat: new THREE.MeshBasicMaterial({ map: signTex }), ol: 0 });
+
+// arm pose per mood while holding the sign: forward swing of both arms; the rest of each mood stays as on the landing page
+const HOLD = { neutral: -1.12, excited: -1.3, happy: -1.42, proud: -1.24, surprised: -1.48, love: -1.2, laughing: -1.15, embarrassed: -0.96, thinking: -1.04, curious: -1.14, sleepy: -0.6, dizzy: -0.9 };
+const SIGN_TILT = { embarrassed: 0.1, sleepy: 0.16, dizzy: -0.08, proud: -0.05 };
+const signSpin = new Spring(0, 90, 0.45);
+
+/* ================= mood director, speech ================= */
+const INTRO = {
+  unggah: "Unggah materi lagi dirakit, sabar ya!",
+  dosen: "Ringkasan buat dosen masih dirancang!",
+  streak: "Streak sama lencana lagi aku poles!",
+  "": "Ajarin Aku lagi dibangun, nih!"
+};
+const SEQ = [
+  ["excited", 3.0, null],
+  ["neutral", 2.8, null],
+  ["proud", 3.0, "Aku jagain papannya dulu, ya."],
+  ["thinking", 2.6, null],
+  ["embarrassed", 3.0, "Hehe… belum boleh masuk."],
+  ["curious", 3.2, "Mau ajarin aku topik contoh dulu?"],
+  ["neutral", 3.4, null]
+];
+let temp = null, lastMood = null, seqI = 0, seqT = 0, sleeping = false;
+function tempMood(key, dur) { temp = { key, until: performance.now() / 1000 + dur }; onMood(key); }
+function onMood(key) {
+  if (key === lastMood) return;
+  lastMood = key;
+  const M = MOODS[key];
+  if (M.hop && !reduce) { hopsLeft = M.hop.n; hopV = M.hop.v; hopEvery = M.hop.every; hopTimer = 0.02; } else hopsLeft = 0;
+  if (M.burst) { head.getWorldPosition(vA); burst(vA, M.burst, 1); }
+  if (M.kick) antVel.x -= M.kick;
+  if (key === "excited" || key === "laughing") signSpin.v += (Math.random() < 0.5 ? -1 : 1) * 2.5;
+  if (key === "surprised") signSpin.v += 4;
+  emoteWant = M.emote || null;
+}
+const sayEl = $("say"), sayTxt = $("sayTxt");
+let speech = null, mouthTarget = 0, talkOpen = 0, talkT = 0;
+function say(text) {
+  if (!text) return;
+  speech = { text, i: 0, hold: 3.4 };
+  sayTxt.textContent = ""; sayEl.classList.add("on");
+}
+
+/* ================= input ================= */
+const pointer = { x: innerWidth / 2, y: innerHeight / 2 };
+let pointerIdle = 99, idleT = 0;
+function poke() {
+  idleT = 0;
+  if (sleeping) { sleeping = false; temp = null; tempMood("surprised", 1.6); say("Eh?! Aku nggak tidur kok!"); return true; }
+  return false;
+}
+addEventListener("pointermove", e => { pointer.x = e.clientX; pointer.y = e.clientY; pointerIdle = 0; poke(); }, { passive: true });
+addEventListener("keydown", () => poke());
+addEventListener("scroll", () => { idleT = 0; }, { passive: true });
+const REACT = [["laughing", "Hihi, geli!"], ["surprised", "Eh! Kaget aku!"], ["love", "Makasih udah nungguin!"], ["happy", "Bentar lagi, janji!"]];
+let reactI = Math.floor(Math.random() * REACT.length);
+function react() {
+  if (poke()) return;
+  reactI = (reactI + 1 + Math.floor(Math.random() * 2)) % REACT.length;
+  const [k, line] = REACT[reactI];
+  tempMood(k, 2.6); say(line);
+}
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+canvas.addEventListener("pointerdown", e => {
+  const r = canvas.getBoundingClientRect();
+  ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1));
+  ray.setFromCamera(ndc, camera);
+  if (ray.intersectObject(bobo, true).length) react(); else poke();
+});
+$("pokeBtn").addEventListener("click", react);
+document.addEventListener("feat", e => {
+  if (!started) return;
+  temp = null; sleeping = false; idleT = 0; seqI = 0; seqT = 0;
+  tempMood("surprised", 1.2); setTimeout(() => say(INTRO[e.detail] || INTRO[""]), 500);
+});
+
+/* ================= main loop ================= */
+const antVel = new THREE.Vector2(), antAng = new THREE.Vector2(), lastBulb = new THREE.Vector3();
+const eyeLook = [0, 0], headLook = [0, 0];
+let glance = [0, 0], glanceT = 0, idleNext = 3, blinkP = 0, nextBlink = 1.5, doubleBlink = 0;
+let last = performance.now(), el = 0, started = false, onScreen = true;
+const speed = reduce ? 0.5 : 1;
+const IDLE_OK = new Set(["neutral", "curious", "proud", "excited", "love"]);
+const vD = new THREE.Vector3();
+let rect = canvas.getBoundingClientRect();
+
+function resize() {
+  const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  const tn = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+  const d = Math.max(2.45 / tn, 1.8 / (tn * camera.aspect));
+  camera.position.set(0, 2.3, d); camera.near = 1; camera.far = d + 30; camera.lookAt(0, 2.0, 0);
+  camera.updateProjectionMatrix();
+  rect = canvas.getBoundingClientRect();
+}
+function toScreen(v) { vD.copy(v).project(camera); return [rect.left + (vD.x + 1) / 2 * rect.width, rect.top + (1 - vD.y) / 2 * rect.height]; }
+
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(Math.max(ts - last, 0) / 1000, 0.05) * speed; last = ts;
+  if (document.hidden || !onScreen) return;
+  el += dt; const t = el;
+  idleT += dt; pointerIdle += dt;
+  rect = canvas.getBoundingClientRect();
+
+  // idle sequence, sleep after a while
+  const now = performance.now() / 1000;
+  if (temp && now > temp.until) temp = null;
+  if (!temp) {
+    seqT += dt;
+    if (seqT >= SEQ[seqI][1]) { seqI = (seqI + 1) % SEQ.length; seqT = 0; say(SEQ[seqI][2] || (seqI === 0 ? INTRO[window.__feat || ""] : null)); }
+  }
+  if (idleT > 24 && !sleeping && !temp) { sleeping = true; temp = { key: "sleepy", until: Infinity }; say("Zzz… kabarin aku kalau udah jadi…"); }
+  const key = temp ? temp.key : SEQ[seqI][0];
+  onMood(key);
+  const M = MOODS[key];
+  mixObj(F, M.F, ease(dt, 9));
+  for (const k in amp) amp[k] += (M.X[k] - amp[k]) * ease(dt, 4);
+  amp.pump = amp.wave = amp.scratch = 0;   // both hands are busy with the sign
+
+  // gaze: cursor, idle glances, or the expression's own direction
+  headPivot.localToWorld(vA.set(0, 0.92, 0));
+  const [hx, hy] = toScreen(vA);
+  if (pointerIdle > 2.5 && IDLE_OK.has(key)) {
+    idleNext -= dt;
+    if (idleNext <= 0) {
+      idleNext = 2.2 + Math.random() * 3; const r = Math.random();
+      if (r < 0.5) { glance = [(Math.random() * 2 - 1) * 0.85, (Math.random() * 2 - 1) * 0.5]; glanceT = 1 + Math.random() * 1.2; }
+      else if (r < 0.75) S.tilt.v += (Math.random() < 0.5 ? -1 : 1) * 1.8;
+      else if (r < 0.9) antVel.y += (Math.random() - 0.5) * 10;
+      else { blinkP = 1; doubleBlink = 0.22; }
+    }
+  }
+  glanceT -= dt;
+  const want = pointerIdle < 2.5 ? [clamp((pointer.x - hx) / 380, -1, 1), clamp(-(pointer.y - hy) / 380, -1, 1)] : glanceT > 0 ? glance : [0, 0];
+  const se = ease(dt, 16), sh = ease(dt, 5);
+  eyeLook[0] += (want[0] - eyeLook[0]) * se; eyeLook[1] += (want[1] - eyeLook[1]) * se;
+  headLook[0] += (want[0] - headLook[0]) * sh; headLook[1] += (want[1] - headLook[1]) * sh;
+  const lock = clamp(F.lock, 0, 1);
+  const look = [eyeLook[0] * (1 - lock) + F.look[0] * lock, -eyeLook[1] * (1 - lock) + F.look[1] * lock];
+
+  // springs; arms always hold the sign
+  const Pz = M.Pz, hold = (HOLD[key] ?? -1.12) + (key === "excited" ? Math.sin(t * 9) * 0.16 : 0);
+  S.tilt.to(Pz.tilt, dt); S.nod.to(Pz.nod, dt); S.turn.to(Pz.turn, dt); S.lean.to(Pz.lean * 0.6, dt);
+  S.body.to(headLook[0] * 0.22 + Pz.turn * 0.25, dt);
+  S.aLx.to(hold, dt); S.aLz.to(-0.22, dt); S.aRx.to(hold, dt); S.aRz.to(0.22, dt);
+  S.padK.to(0, dt);
+  signSpin.to(SIGN_TILT[key] || 0, dt);
+
+  // hop with anticipation, squash on landing
+  if (hopsLeft > 0 && hopY <= 0 && vy <= 0 && antic <= 0) { hopTimer -= dt; if (hopTimer <= 0) antic = 0.09; }
+  if (antic > 0) { antic -= dt; if (antic <= 0) { vy = hopV; hopsLeft--; hopTimer = hopEvery; } }
+  if (hopY > 0 || vy > 0) { vy -= 18 * dt; hopY += vy * dt; if (hopY <= 0) { hopY = 0; if (vy < -1) { SQ.v -= Math.min(4.5, -vy * 0.9); signSpin.v += (Math.random() - 0.5) * 3; } vy = 0; } }
+  breathe = Math.sin(t * (key === "sleepy" ? 1.4 : 2.2)) * (key === "sleepy" ? 0.025 : 0.014);
+  SQ.to(1 + (hopY > 0 ? clamp(vy * 0.03, -0.06, 0.1) : 0) - (antic > 0 ? 0.14 : 0) + Math.sin(t * 28) * 0.035 * amp.shake, dt);
+
+  bobo.position.set(0, hopY, 0);
+  applyRig(t, headLook, lock);
+
+  // sign between the hands, in front of the belly
+  arms.L.hand.getWorldPosition(vA); torso.worldToLocal(vA);
+  arms.R.hand.getWorldPosition(vB); torso.worldToLocal(vB);
+  sign.position.copy(vA).add(vB).multiplyScalar(0.5);
+  sign.position.y += 0.02; sign.position.z = Math.max(sign.position.z + 0.15, 0.6);
+  sign.rotation.set(-0.06 - S.lean.x * 0.5, 0, Math.atan2(vB.y - vA.y, vB.x - vA.x));
+  signTiltG.rotation.z = signSpin.x + Math.sin(t * 16) * 0.035 * amp.shake;
+
+  // antenna spring, bulb, emote, dizzy ring
+  bulb.getWorldPosition(vA);
+  const vel = vB.copy(vA).sub(lastBulb).divideScalar(Math.max(dt, 1e-3)); lastBulb.copy(vA);
+  const subN = Math.max(1, Math.ceil(dt * 120)), hS = dt / subN;
+  for (let i = 0; i < subN; i++) {
+    antVel.x += (-70 * antAng.x - 6 * antVel.x - vel.z * 1.1) * hS;
+    antVel.y += (-70 * antAng.y - 6 * antVel.y + clamp(vel.x, -20, 20) * 0.6) * hS;
+    antAng.x += antVel.x * hS; antAng.y += antVel.y * hS;
+  }
+  antAng.x = clamp(antAng.x, -0.7, 0.7); antAng.y = clamp(antAng.y, -0.7, 0.7);
+  antPivot.rotation.set(antAng.x, 0, antAng.y);
+  bulbTarget.setHex(BULB[M.bulb] ?? P.teal); bulbCol.lerp(bulbTarget, ease(dt, 6));
+  bulb.material.color.copy(bulbCol); bulb.material.emissive.copy(bulbCol);
+  bulb.material.emissiveIntensity = M.bulb === "pulse" ? 0.35 + Math.abs(Math.sin(t * 6)) * 0.45 : M.bulb === "bright" ? 1.1 : 0.35;
+  if (emoteWant !== emoteKind && (EMS.x < 0.06 || emoteKind === null)) { emoteKind = emoteWant; if (emoteKind) { drawEmote(emoteKind); EMS.x = 0; EMS.v = 0; } }
+  const es = Math.max(0.0001, EMS.to(emoteKind && emoteKind === emoteWant ? 1 : 0, dt));
+  emote.visible = es > 0.01;
+  emote.scale.setScalar(es * (emoteKind === "heart" ? 0.85 + Math.sin(t * 8) * 0.07 : 0.82));
+  emote.position.y = 2.2 + Math.sin(t * 2.5) * 0.05; emote.material.rotation = Math.sin(t * 2) * 0.08;
+  ringAmp += ((M.ring ? 1 : 0) - ringAmp) * ease(dt, 6);
+  ring.visible = ringAmp > 0.02; ring.scale.setScalar(Math.max(0.001, ringAmp)); ring.rotation.y += dt * 4;
+  ringStars.forEach(m => { m.rotation.x += dt * 5; m.rotation.y += dt * 3; });
+  for (const p of sparks) {
+    if (p.life <= 0) continue;
+    p.life -= dt * 1.1; p.v.y -= dt * 4 * p.s;
+    p.m.position.addScaledVector(p.v, dt); p.m.rotation.x += dt * 6; p.m.rotation.y += dt * 4;
+    p.m.scale.setScalar(Math.max(0.01, p.life) * p.s); if (p.life <= 0) p.m.visible = false;
+  }
+
+  // speech typing + lip sync
+  if (speech) {
+    if (speech.i < speech.text.length) {
+      talkT += dt;
+      while (talkT > 0.036 && speech.i < speech.text.length) {
+        talkT -= 0.036; const ch = speech.text[speech.i++];
+        mouthTarget = /[aiueoAIUEO]/.test(ch) ? 0.7 : /[\s.,!?…]/.test(ch) ? 0.04 : 0.32;
+      }
+      sayTxt.textContent = speech.text.slice(0, speech.i);
+    } else { mouthTarget = 0; speech.hold -= dt; if (speech.hold <= 0) { sayEl.classList.remove("on"); speech = null; } }
+  } else mouthTarget = 0;
+  talkOpen += (mouthTarget - talkOpen) * ease(dt, 28);
+
+  // blink + face
+  nextBlink -= dt; if (nextBlink <= 0) { blinkP = 1; nextBlink = 2 + Math.random() * 3; }
+  if (doubleBlink > 0) { doubleBlink -= dt; if (doubleBlink <= 0) blinkP = 1; }
+  blinkP = Math.max(0, blinkP - dt * 6.5);
+  drawFace(F, { blinkK: Math.sin(blinkP * Math.PI), look, talk: talkOpen, t });
+
+  renderer.render(scene, camera);
+}
+
+/* ================= boot ================= */
+if (HAS3D) {
+  resize();
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas); else addEventListener("resize", resize);
+  if (window.IntersectionObserver) new IntersectionObserver(es => { onScreen = es[0].isIntersecting; }).observe(canvas);
+  const refreshText = () => { drawSign(); if (emoteKind) drawEmote(emoteKind); };
+  if (document.fonts && document.fonts.load) Promise.all([document.fonts.load("700 30px Caveat"), document.fonts.load("800 40px 'Bricolage Grotesque'"), document.fonts.ready]).then(refreshText, refreshText);
+  onMood(SEQ[0][0]);
+  started = true;
+  setTimeout(() => say(INTRO[window.__feat || ""]), 700);
+  requestAnimationFrame(frame);
+} else {
+  canvas.hidden = true;
+  canvas.insertAdjacentHTML("afterend", '<div class="nogl"><div><b>(•‿•)ゞ</b>bobo lagi pakai helm proyek.<br>browsermu belum mendukung 3D, tapi pesannya sama: segera hadir!</div></div>');
+  $("pokeBtn").hidden = true;
+}
+</script>
+</body>
+</html>

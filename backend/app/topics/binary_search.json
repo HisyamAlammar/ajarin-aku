@@ -1,0 +1,63 @@
+{
+  "id": "binary-search",
+  "title": "Binary search",
+  "course": "Algoritma & Struktur Data",
+  "estimated_minutes": 10,
+  "concepts": [
+    {
+      "id": "sorted",
+      "label": "Data harus terurut",
+      "short": "Terurut",
+      "criterion": "The student states that binary search only works on data that is already sorted, ideally with the reason: discarding half of the data is only safe because of the ordering.",
+      "reread": "Syarat binary search: data harus sudah terurut, dan contoh kegagalannya pada array acak."
+    },
+    {
+      "id": "mid",
+      "label": "Mulai dari elemen tengah",
+      "short": "Elemen tengah",
+      "criterion": "The student explains that each step checks the middle element of the current range (mid = (low + high) // 2).",
+      "reread": "Cara menghitung indeks tengah: mid = (low + high) // 2."
+    },
+    {
+      "id": "halve",
+      "label": "Bandingkan, lalu buang separuh",
+      "short": "Buang separuh",
+      "criterion": "The student explains comparing the target with the middle element and discarding the half that cannot contain the target (left half if the target is larger, right half if it is smaller).",
+      "reread": "Kenapa separuh data boleh dibuang setelah satu perbandingan."
+    },
+    {
+      "id": "stop",
+      "label": "Kondisi berhenti",
+      "short": "Berhenti",
+      "criterion": "The student explains when the search stops: when the target is found, or when the range becomes empty (low > high), meaning the target is not in the array.",
+      "reread": "Kondisi berhenti saat target tidak ada: low > high."
+    },
+    {
+      "id": "logn",
+      "label": "Kompleksitas O(log n)",
+      "short": "O(log n)",
+      "criterion": "The student explains that the number of steps grows logarithmically, O(log n), because the range halves every step.",
+      "reread": "Kenapa jumlah langkahnya sekitar log2 n, misalnya 1.000.000 data cukup sekitar 20 langkah."
+    }
+  ],
+  "misconception": {
+    "concept": "sorted",
+    "belief": "Binary search bisa dipakai di array apa saja, tidak perlu terurut.",
+    "probe": "Eh, aku pernah coba binary search di [9, 2, 14, 5] buat cari 5, kok nggak ketemu ya? Padahal 5-nya ada."
+  },
+  "opening": "Halo! Aku ketinggalan kuliah soal binary search. Yang aku tahu cuma: binary search itu cara cepat nyari angka, dan bisa dipakai di array apa aja. Bener kan? Bisa jelasin dari awal?",
+  "material": "Binary search mencari sebuah nilai (target) di dalam array yang SUDAH TERURUT. Algoritma menyimpan dua batas, low dan high, yang awalnya menunjuk ke indeks pertama dan terakhir. Di setiap langkah, algoritma menghitung indeks tengah mid = (low + high) // 2 lalu membandingkan elemen array[mid] dengan target. Jika sama, target ditemukan. Jika target lebih besar dari array[mid], seluruh bagian kiri termasuk mid tidak mungkin berisi target karena array terurut, sehingga low = mid + 1. Jika target lebih kecil, bagian kanan dibuang dengan high = mid - 1. Proses berulang selama low <= high. Jika low > high, rentang pencarian kosong dan target tidak ada di array. Karena setiap langkah membuang separuh rentang, jumlah langkah paling banyak sekitar log2(n) + 1, sehingga kompleksitas waktunya O(log n); untuk 1.000.000 elemen hanya dibutuhkan sekitar 20 langkah. Binary search tidak bisa dipakai pada array yang tidak terurut, karena alasan membuang separuh data bergantung pada urutan: pada array acak, target bisa saja berada di bagian yang dibuang.",
+  "material_source": "Ditulis oleh tim Ajarin Aku untuk demo (bukan materi dosen).",
+  "transfer": {
+    "question": "Array terurut [3, 8, 15, 21, 34, 42, 57] dicari dengan binary search memakai mid = (low + high) // 2. Berapa kali target 34 dibandingkan dengan elemen tengah sampai ditemukan?",
+    "array": [3, 8, 15, 21, 34, 42, 57],
+    "target": 34,
+    "options": [1, 2, 3, 4],
+    "answer": 3,
+    "trace": [
+      {"low": 0, "high": 6, "mid": 3, "note": "21 < 34, buang kiri, low = 4"},
+      {"low": 4, "high": 6, "mid": 5, "note": "42 > 34, buang kanan, high = 4"},
+      {"low": 4, "high": 4, "mid": 4, "note": "34 = 34, ketemu"}
+    ]
+  }
+}
