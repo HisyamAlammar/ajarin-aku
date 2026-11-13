@@ -5,8 +5,7 @@ It only sees what it currently believes (taken from the student's own words) and
 """
 from __future__ import annotations
 
-from .. import llm
-from ..config import settings
+from ..llm import Message, Provider, SystemPart
 from ..models import SessionState
 
 HISTORY_WINDOW = 10
@@ -57,19 +56,16 @@ def build_system(topic: dict, state: SessionState) -> str:
     )
 
 
-def build_contents(state: SessionState, student_text: str) -> list[dict]:
-    contents = []
-    for msg in state.history[-HISTORY_WINDOW:]:
-        role = "model" if msg.role == "bobo" else "user"
-        contents.append({"role": role, "parts": [{"text": msg.text}]})
-    contents.append({"role": "user", "parts": [{"text": student_text}]})
-    return contents
+def build_messages(state: SessionState, student_text: str) -> list[Message]:
+    messages = [
+        Message("assistant" if msg.role == "bobo" else "user", msg.text) for msg in state.history[-HISTORY_WINDOW:]
+    ]
+    messages.append(Message("user", student_text))
+    return messages
 
 
-async def respond(topic: dict, state: SessionState, student_text: str) -> str:
-    return await llm.generate_text(
-        settings.model_bobo,
-        build_system(topic, state),
-        build_contents(state, student_text),
-        temperature=0.8,
+async def respond(provider: Provider, topic: dict, state: SessionState, student_text: str) -> str:
+    # Bobo's system prompt changes every turn (it carries his current beliefs), so it is not cached.
+    return await provider.text(
+        [SystemPart(build_system(topic, state))], build_messages(state, student_text), temperature=0.8
     )

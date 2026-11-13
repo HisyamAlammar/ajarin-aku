@@ -6,8 +6,7 @@ from __future__ import annotations
 
 import json
 
-from .. import llm
-from ..config import settings
+from ..llm import Message, Provider, SystemPart
 from ..models import ConceptVerdict, EvaluationResult, SessionState
 
 SYSTEM = """You are the evaluator in a learning-by-teaching app. A university student is explaining a topic to an AI peer.
@@ -27,9 +26,9 @@ Rules:
 - Be strict but fair. Informal Indonesian wording is fine if the meaning is correct."""
 
 
-def build_prompt(topic: dict, state: SessionState, student_text: str) -> str:
+def topic_context(topic: dict) -> str:
+    """Everything about the topic. It is identical on every turn of a session, so it is sent as a cached block."""
     rubric = [{"concept_id": c["id"], "label": c["label"], "criterion": c["criterion"]} for c in topic["concepts"]]
-    recent = [f"{m.role.upper()}: {m.text}" for m in state.history[-6:]]
     return "\n".join(
         [
             f"TOPIC: {topic['title']}",
@@ -41,7 +40,18 @@ def build_prompt(topic: dict, state: SessionState, student_text: str) -> str:
             json.dumps(rubric, ensure_ascii=False, indent=1),
             "",
             f"PLANTED MISCONCEPTION (held by the AI peer, concept '{topic['misconception']['concept']}'): {topic['misconception']['belief']}",
-            "",
+        ]
+    )
+
+
+def build_system(topic: dict) -> list[SystemPart]:
+    return [SystemPart(SYSTEM), SystemPart(topic_context(topic), cache=True)]
+
+
+def build_prompt(state: SessionState, student_text: str) -> str:
+    recent = [f"{m.role.upper()}: {m.text}" for m in state.history[-6:]]
+    return "\n".join(
+        [
             "EARLIER CONVERSATION:",
             *(recent or ["(none)"]),
             "",
@@ -67,8 +77,8 @@ def clean(topic: dict, result: EvaluationResult, student_text: str) -> Evaluatio
     return EvaluationResult(verdicts=verdicts, misconception=result.misconception)
 
 
-async def evaluate(topic: dict, state: SessionState, student_text: str) -> EvaluationResult:
-    result = await llm.generate_json(
-        settings.model_evaluator, SYSTEM, build_prompt(topic, state, student_text), EvaluationResult
+async def evaluate(provider: Provider, topic: dict, state: SessionState, student_text: str) -> EvaluationResult:
+    result = await provider.json(
+        build_system(topic), [Message("user", build_prompt(state, student_text))], EvaluationResult
     )
     return clean(topic, result, student_text)

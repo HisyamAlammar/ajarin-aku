@@ -249,15 +249,20 @@ export default function App() {
 function ConnectionBadge({ health }) {
   if (!health) return <div className="badge">Menghubungkan…</div>;
   if (!health.ok) return <div className="badge bad">Server tidak terjangkau</div>;
+  const evaluator = health.agents?.evaluator?.provider;
+  const bobo = health.agents?.bobo;
   return health.offline ? (
-    <div className="badge warn" title="GEMINI_API_KEY kosong: Bobo dan penilaian memakai aturan sederhana">
+    <div className="badge warn" title="Belum ada API key: Bobo dan penilaian memakai aturan sederhana">
       <i />
       Mode offline · respons disimulasikan
     </div>
   ) : (
-    <div className="badge ok">
+    <div
+      className="badge ok"
+      title={bobo ? `Bobo: ${bobo.provider}${bobo.fallback ? ` (cadangan ${bobo.fallback})` : ""}` : undefined}
+    >
       <i />
-      Terhubung ke Gemini
+      Terhubung ke {evaluator ? evaluator.split(":")[0] : "AI"}
     </div>
   );
 }

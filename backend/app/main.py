@@ -6,7 +6,7 @@ import logging
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import orchestrator
+from . import llm, orchestrator
 from .config import settings
 from .models import CreateSessionIn, TransferIn, TurnIn, TurnOut, public
 from .report import build_report
@@ -33,9 +33,9 @@ def _not_found(session_id: str) -> HTTPException:
 async def health():
     return {
         "ok": True,
-        "offline": settings.offline,
+        "offline": llm.is_offline("evaluator"),
         "store": settings.store,
-        "models": {"bobo": settings.model_bobo, "evaluator": settings.model_evaluator},
+        "agents": llm.describe(),
     }
 
 
@@ -59,7 +59,7 @@ async def create_session(body: CreateSessionIn):
         state = await orchestrator.start(store, body.topic_id, body.confidence)
     except KeyError:
         raise HTTPException(404, f"Topik {body.topic_id} tidak ada.")
-    return {"state": public(state), "opening": state.history[0].text, "offline": settings.offline}
+    return {"state": public(state), "opening": state.history[0].text, "offline": llm.is_offline("evaluator")}
 
 
 @app.post("/api/sessions/{session_id}/turns", response_model=TurnOut)

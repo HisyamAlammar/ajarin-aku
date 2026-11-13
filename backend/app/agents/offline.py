@@ -1,4 +1,4 @@
-"""Offline mode: rule-based Bobo and evaluator, used when GEMINI_API_KEY is empty.
+"""Offline mode: rule-based Bobo and evaluator, used when no AI provider is configured.
 
 It lets the team build and test the interface without spending API quota.
 It only understands the binary-search topic and simple Indonesian phrasing. Never present it as the real AI.

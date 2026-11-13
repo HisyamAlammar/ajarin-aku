@@ -5,7 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ -f "$HOME/.ajarin-aku-env" ]] && source "$HOME/.ajarin-aku-env"
 
-echo "Mode: STORE=${STORE:-memory}, Gemini=$([[ -n "${GEMINI_API_KEY:-}" ]] && echo aktif || echo 'offline (tanpa API key)')"
+on() { [[ -n "${!1:-}" ]] && echo ada || echo kosong; }
+echo "Mode: STORE=${STORE:-memory} · Claude $(on ANTHROPIC_API_KEY) · laptop $(on LOCAL_BASE_URL) · Gemini $(on GEMINI_API_KEY)"
+echo "Tanpa kunci apa pun, Bobo dan Evaluator jalan dalam mode offline. Cek /api/health untuk provider tiap agen."
 
 (cd backend && python -m uvicorn app.main:app --reload --port 8000) &
 API_PID=$!

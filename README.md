@@ -25,7 +25,8 @@ Laptop hanya menyimpan kode sumber (kurang dari 1 MB). Semua yang berat dan semu
 | Kode sumber | GitHub (repo privat) | Gratis |
 | Lingkungan kerja: Python, Node, `node_modules`, server dev | GitHub Codespaces (VS Code di browser) | Kuota gratis bulanan akun pribadi GitHub |
 | Database sesi, state Bobo, log giliran | Cloud Firestore, region Jakarta (`asia-southeast2`) | Kuota gratis harian |
-| Bobo dan Evaluator | Gemini API (`gemini-3.8-flash`) | Free tier AI Studio |
+| Evaluator dan Ekstraktor | Claude API (`claude-sonnet-5-5`) | Bayar per token; pakai prompt caching |
+| Bobo | Model lokal (Qwen/Gemma lewat Ollama) di laptop tim, cadangan Claude (`claude-haiku-5-5`) | Model lokal gratis |
 | Backend produksi | Cloud Run, Jakarta | Free tier, tapi project wajib terhubung ke akun billing |
 | Landing page (sekarang) dan frontend produksi (nanti) | Firebase Hosting (`https://PROJECT_ID.web.app`) | Gratis |
 | Deploy | GitHub Actions (otomatis) atau Google Cloud Shell (manual) | Gratis |
@@ -39,8 +40,8 @@ Browser ──> Firebase Hosting (React + Vite, Bobo 3D dengan three.js)
               │  /api/**
               ▼
             Cloud Run: FastAPI
-              ├─ Orchestrator ── Bobo (Gemini)        ┐ berjalan paralel
-              │                └─ Evaluator (Gemini)   ┘ dengan structured output
+              ├─ Orchestrator ── Bobo (model lokal, cadangan Claude) ┐ berjalan paralel
+              │                └─ Evaluator (Claude)                  ┘ dengan structured output
               └─ Firestore: sessions/{id} (state berversi) + sessions/{id}/turns/{n}
 ```
 
@@ -49,7 +50,7 @@ Aturan penting di `backend/app/orchestrator.py`:
 - Status pengetahuan Bobo hanya berubah lewat putusan Evaluator (`apply_evaluation`).
 - Kutipan bukti dari Evaluator dibuang kalau tidak benar-benar ada di teks mahasiswa.
 - Setiap penyimpanan membawa nomor versi. Dua permintaan bersamaan tidak bisa saling menimpa state.
-- Tanpa `GEMINI_API_KEY`, backend berjalan dalam **mode offline**: Bobo dan Evaluator memakai aturan sederhana. Mode ini hanya untuk membangun UI; jangan dipresentasikan sebagai AI.
+- Tanpa API key apa pun, backend berjalan dalam **mode offline**: Bobo dan Evaluator memakai aturan sederhana. Mode ini hanya untuk membangun UI; jangan dipresentasikan sebagai AI.
 
 ## Mulai kerja (sekali saja)
 
@@ -61,15 +62,16 @@ Kode ada di repo privat `HisyamAlammar/ajarin-aku`. Pemilik repo mengundang angg
 2. Menu *Build → Firestore Database → Create database* → mode **production** → lokasi **asia-southeast2 (Jakarta)**.
 3. Untuk Cloud Run nanti: *Upgrade* ke paket **Blaze** (hubungkan akun billing), lalu buat budget alert kecil, misalnya Rp50.000, di console.cloud.google.com → *Billing → Budgets & alerts*.
 
-### 3. Ambil API key Gemini
-Buka aistudio.google.com/apikey → *Create API key* → pilih project tadi. Jangan pernah menaruh key ini di kode atau di chat.
+### 3. Model AI (boleh menyusul)
+Semua kunci boleh diisi belakangan; tanpa kunci aplikasi jalan dalam mode offline. Cara memilih model ada di bagian [Model AI](#model-ai). Jangan pernah menaruh API key di kode atau di chat.
 
 ### 4. Isi secrets Codespaces
 Di repo GitHub: *Settings → Secrets and variables → Codespaces → New repository secret*:
 
 | Nama | Isi |
 | --- | --- |
-| `GEMINI_API_KEY` | API key dari langkah 3 |
+| `ANTHROPIC_API_KEY` | Kunci **dev** Claude berlimit kecil (bukan kunci produksi) |
+| `LOCAL_BASE_URL` | Alamat Ollama di laptop lewat Tailscale, kalau ada |
 | `GOOGLE_CLOUD_PROJECT` | Project ID dari langkah 2 |
 | `GCP_SA_KEY` | Isi file JSON service account (lihat di bawah) |
 
@@ -82,19 +84,40 @@ Di repo, pilih branch `dev`, lalu *Code → Codespaces → Create codespace on d
 bash scripts/dev.sh
 ```
 
-Codespace akan membuka web app di port 5173. Lencana di kanan atas menunjukkan "Terhubung ke Gemini" atau "Mode offline".
+Codespace akan membuka web app di port 5173. Lencana di kanan atas menunjukkan model yang dipakai Evaluator, atau "Mode offline".
 
 Kalau secrets belum diisi, aplikasi tetap jalan dengan mode offline dan penyimpanan sementara.
+
+## Model AI
+
+Tiap agen (Bobo, Evaluator, Ekstraktor) punya provider sendiri, dipilih lewat env tanpa mengubah kode. Kalau tidak diatur, pilihannya otomatis:
+
+| Yang diisi di `.env` | Bobo | Evaluator dan Ekstraktor |
+| --- | --- | --- |
+| Tidak ada kunci | mode offline | mode offline |
+| `ANTHROPIC_API_KEY` | Claude Haiku | Claude Sonnet |
+| `ANTHROPIC_API_KEY` + `LOCAL_BASE_URL` | model lokal, cadangan Claude Haiku | Claude Sonnet |
+| Hanya `GEMINI_API_KEY` | Gemini | Gemini |
+
+Pilihan manual: `BOBO_PROVIDER`, `EVALUATOR_PROVIDER`, `EXTRACTOR_PROVIDER` (`anthropic`, `local`, `openai`, `gemini`, `offline`), ditambah `*_MODEL`, `*_FALLBACK`, `*_TIMEOUT`, dan `*_EFFORT` (khusus Claude). Daftar lengkapnya di `.env.example`. Dengan `APP_ENV=production`, kunci yang kurang membuat backend gagal start, bukan diam-diam offline.
+
+**Model lokal di laptop (untuk Bobo)**
+1. Pasang [Ollama](https://ollama.com), lalu `ollama pull qwen3:8b` (atau `gemma3:4b`). RTX 4060 Laptop (8 GB VRAM) muat model kelas 4–8B dengan kuantisasi Q4.
+2. Pasang Tailscale di laptop dan VPS. Jalankan Ollama dengan `OLLAMA_HOST=<ip-tailscale-laptop>:11434` supaya ia hanya mendengarkan di jaringan Tailscale. **Jangan buka port 11434** di router atau firewall.
+3. Di `.env` VPS: `LOCAL_BASE_URL=http://<ip-tailscale-laptop>:11434/v1`.
+4. Laptop dicolok, tidak sleep. Kalau laptop tidak menjawab dalam 12 detik, Bobo otomatis memakai Claude.
+
+Setiap giliran menyimpan provider yang dipakai dan jumlah token (`usage`) di log giliran, termasuk token yang dibaca dari prompt cache. Dari situ biaya per sesi dihitung.
 
 ## Tes dan eval
 
 ```bash
 cd backend
-GEMINI_API_KEY= STORE=memory python -m pytest -q   # 7 tes, tanpa internet
-python -m evals.run_evals                           # kasus "apakah Bobo bocor?"
+python -m pytest -q          # 22 tes, tanpa internet dan tanpa API key
+python -m evals.run_evals    # kasus "apakah Bobo bocor?" dengan provider dari .env
 ```
 
-`run_evals` memakai Gemini kalau `GEMINI_API_KEY` terisi (memakai kuota), atau mode offline kalau kosong. Angka **tingkat bocor** di akhir adalah bukti teknis untuk proposal. Tambahkan kasus baru di `backend/evals/cases.json`.
+Bandingkan model dengan opsi `--bobo` dan `--evaluator`, misalnya `--bobo local:gemma3:4b` atau `--evaluator anthropic:claude-opus-5-5`. Saat dibandingkan, fallback dimatikan supaya tiap model diukur sendiri. Angka **tingkat bocor** dan total token di akhir adalah bukti teknis untuk proposal. Tambahkan kasus baru di `backend/evals/cases.json`.
 
 ## Deploy ke cloud
 
