@@ -319,7 +319,10 @@ async def run(store, chapter_id: str, material: Material) -> None:
         _mark(chapter, "save", "done", "siap kamu cek")
         await store.save_chapter(chapter)
     except Exception as e:  # any failure must end the job visibly, never leave it "mapping" forever
-        log.exception("mapping failed for %s", chapter_id)
+        if isinstance(e, MaterialError):  # expected: the student sees the message, no traceback needed
+            log.info("mapping stopped for %s: %s", chapter_id, e)
+        else:
+            log.exception("mapping failed for %s", chapter_id)
         chapter.status = "failed"
         chapter.error = str(e) if isinstance(e, MaterialError) else "Pemetaan gagal karena kesalahan di server. Coba unggah ulang."
         for s in chapter.steps:

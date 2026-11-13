@@ -78,7 +78,9 @@ def test_project_with_chapters_and_next_step():
     assert view["stats"] == {"chapters": 3, "mapped": 0, "practiced": 0, "mastered": 0, "needs_check": 0}
     assert view["next"]["label"] == "Unggah materi: Limit"
     listing = client.get("/api/projects", headers=ME).json()
-    assert any(p["project"]["id"] == view["project"]["id"] for p in listing)
+    mine = next(p for p in listing if p["project"]["id"] == view["project"]["id"])
+    assert [(c["title"], c["learning"]["status"]) for c in mine["chapters"]] == [
+        ("Limit", "empty"), ("Turunan", "empty"), ("Integral", "empty")]
 
 
 def test_projects_belong_to_their_client():
@@ -154,6 +156,18 @@ def test_edit_validate_approve_and_keep_versions():
     assert old["map"]["concepts"][0]["label"] == "Pengertian limit"
     edited = client.put(f"/api/chapters/{cid}/map", json={"map": mp}, headers=ME).json()
     assert edited["chapter"]["status"] == "draft"  # must be approved again before teaching
+
+
+def test_verified_marks_come_from_the_server():
+    cid = new_project()["chapters"][0]["id"]
+    mp = upload_text(cid)["chapter"]["map"]
+    real = mp["concepts"][0]["sources"][0]
+    assert real["verified"] is True
+    mp["concepts"][0]["sources"].append({"page": 1, "quote": "kalimat ini tidak ada di materi sama sekali", "verified": True})
+    saved = client.put(f"/api/chapters/{cid}/map", json={"map": mp}, headers=ME).json()["chapter"]["map"]
+    assert [s["verified"] for s in saved["concepts"][0]["sources"]] == [True, False]
+    approved = approve(cid, mp)["chapter"]["map"]
+    assert [s["verified"] for s in approved["concepts"][0]["sources"]] == [True, False]
 
 
 def test_teach_a_chapter_then_history_and_progress():

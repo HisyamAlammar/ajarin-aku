@@ -72,7 +72,8 @@ def apply_evaluation(topic: dict, state: SessionState, result: EvaluationResult)
                 state.beliefs[cid] = v.evidence_quote
             if cid == mis_id:
                 state.misconception_reinforced = True
-        if v.evidence_quote and v.verdict != "not_addressed":
+        weaker = before == "understood" and v.verdict == "partial"  # keep the quote that earned "understood"
+        if v.evidence_quote and v.verdict != "not_addressed" and not weaker:
             state.evidence.setdefault(cid, []).append(v.evidence_quote)
 
     if result.misconception == "corrected" and state.status[mis_id] == "misconception":

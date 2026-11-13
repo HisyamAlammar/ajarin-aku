@@ -115,6 +115,21 @@ def _material_from_saved(ch: Chapter, text: str) -> extract.Material:
     return extract.Material(kind, ch.material.name if ch.material else ch.title, pages or [text])
 
 
+async def _checked(ch: Chapter, mp: MaterialMap) -> MaterialMap:
+    """Re-check every quote against the saved material, so "verified" always means the server found it there."""
+    mp = mp.model_copy(deep=True)
+    text = await store.get_material_text(ch.id)
+    if not text:
+        for c in mp.concepts:
+            for s in c.sources:
+                s.verified = False
+        return mp
+    warnings = list(mp.warnings)
+    extract.verify(mp, _material_from_saved(ch, text))
+    mp.warnings = warnings
+    return mp
+
+
 async def _start_mapping(ch: Chapter, project: Project, material: extract.Material, tasks: BackgroundTasks) -> None:
     ch.material = material.info()
     ch.status, ch.error, ch.map, ch.steps = "mapping", None, None, extract.fresh_steps()
@@ -133,7 +148,9 @@ async def list_projects(who: str = Depends(owner)):
     for p in await store.list_projects(who):
         cards = await _cards(p)
         last = max((c["learning"]["last_at"] for c in cards if c["learning"]["last_at"]), default=None)
-        out.append({"project": p, "stats": stats(cards), "next": next_step(cards), "last_session_at": last})
+        out.append({"project": p, "stats": stats(cards), "next": next_step(cards), "last_session_at": last,
+                    "chapters": [{"id": c["id"], "title": c["title"], "learning": {k: c["learning"][k] for k in ("status", "label")}}
+                                 for c in cards]})
     return out
 
 
@@ -267,20 +284,20 @@ async def save_map(chapter_id: str, body: MapIn, who: str = Depends(owner)):
     ch, p = await _chapter(chapter_id, who)
     if ch.status in ("empty", "mapping"):
         raise HTTPException(409, "Belum ada peta untuk diubah.")
-    ch.map = body.map
+    ch.map = await _checked(ch, body.map)
     if ch.status == "ready":
         ch.status = "draft"  # an edited map must be approved again before the next session
     ch.updated_at = now()
     await store.save_chapter(ch)
     view = await _chapter_view(ch, p)
-    view["problems"] = validate_map(body.map)
+    view["problems"] = validate_map(ch.map)
     return view
 
 
 @router.post("/chapters/{chapter_id}/map/approve")
 async def approve_map(chapter_id: str, body: ApproveIn, who: str = Depends(owner)):
     ch, p = await _chapter(chapter_id, who)
-    mp = body.map or ch.map
+    mp = await _checked(ch, body.map) if body.map else ch.map
     if mp is None:
         raise HTTPException(409, "Belum ada peta untuk disetujui.")
     problems = validate_map(mp)
