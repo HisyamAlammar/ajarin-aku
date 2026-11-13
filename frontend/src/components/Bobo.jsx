@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import { createBobo } from "../bobo/engine.js";
 
 // Bobo in a canvas. Props set the resting state; the ref gives flash/talk/learn for reactions.
-const Bobo = forwardRef(function Bobo({ mood = "neutral", busy = false, typing = false, notes, fill, lift, turn, x, sleepAfter, onMood, className = "", label = "Bobo" }, ref) {
+const Bobo = forwardRef(function Bobo({ mood = "neutral", busy = false, typing = false, notes, fill, lift, turn, x, crop, sleepAfter, onMood, className = "", label = "Bobo" }, ref) {
   const canvasRef = useRef(null);
   const engine = useRef(null);
   const [flat, setFlat] = useState(false);
@@ -12,7 +12,7 @@ const Bobo = forwardRef(function Bobo({ mood = "neutral", busy = false, typing =
   useEffect(() => {
     let b = null;
     try {
-      b = createBobo(canvasRef.current, { mood, notes, fill, lift, turn, x, sleepAfter, onMood: (k, l) => onMoodRef.current?.(k, l) });
+      b = createBobo(canvasRef.current, { mood, notes, fill, lift, turn, x, crop, sleepAfter, onMood: (k, l) => onMoodRef.current?.(k, l) });
     } catch (e) {
       console.warn("Bobo 3D unavailable", e);
     }
@@ -24,6 +24,7 @@ const Bobo = forwardRef(function Bobo({ mood = "neutral", busy = false, typing =
   useEffect(() => { engine.current?.setMood(mood); }, [mood]);
   useEffect(() => { engine.current?.setBusy(busy); }, [busy]);
   useEffect(() => { engine.current?.setTyping(typing); }, [typing]);
+  useEffect(() => { engine.current?.layout({ fill, lift, turn, crop }); }, [fill, lift, turn, crop]);
 
   useImperativeHandle(ref, () => ({
     flash: (k, s) => engine.current?.flash(k, s),

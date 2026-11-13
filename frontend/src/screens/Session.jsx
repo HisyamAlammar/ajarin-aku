@@ -3,17 +3,29 @@ import { api } from "../api.js";
 import Bobo from "../components/Bobo.jsx";
 import StartSession from "../components/StartSession.jsx";
 import { Btn, Chip, ErrorBox, Icon, Spinner, Win, useConfirm, useToast } from "../components/ui.jsx";
-import { go, paths, useLoad } from "../lib.js";
+import { go, paths, reducedMotion, useLoad, useMedia } from "../lib.js";
+import { buzz, play, setSound, soundOn } from "../sound.js";
+import { MaterialText } from "./Chapter.jsx";
 
-const STATUS = {
-  unknown: ["idle", "belum dijelaskan"],
-  partial: ["warn", "paham sebagian"],
-  understood: ["ok", "sudah paham"],
-  misconception: ["bad", "masih keliru"],
-};
-const VERDICT = { correct: ["ok", "benar"], partial: ["warn", "sebagian"], incorrect: ["bad", "keliru"] };
+// The teaching session as a small game. Every reward comes from a change in the Evaluator's verdicts, never from
+// how much the student types: a concept's gem fills when its status goes up, the "boss" (Bobo's wrong belief) only
+// breaks when the Evaluator says it was corrected, and the score shown is the real report score.
+
+const RANK = { unknown: 0, misconception: 0, partial: 1, understood: 2 };
+const STATUS_WORD = { empty: "belum dijelaskan", half: "paham sebagian", full: "sudah paham", wrong: "masih keliru" };
+const VERDICT = { correct: ["full", "✓", "benar"], partial: ["half", "◐", "sebagian"], incorrect: ["wrong", "✗", "keliru"] };
 // backend mood → Bobo expression
 const MOOD = { happy: "happy", proud: "proud", confused: "confused", thinking: "curious", neutral: "neutral" };
+const CONCEPT_POINTS = 70;
+
+function slotOf(status, cid, state, misId) {
+  if (status === "understood") return "full";
+  if (status === "partial") return "half";
+  if (status === "misconception") return cid === misId && !state.misconception_reinforced ? "empty" : "wrong";
+  return "empty";
+}
+const conceptScore = (status, ids) =>
+  Math.round((ids.reduce((sum, id) => sum + RANK[status[id] || "unknown"], 0) / (2 * ids.length)) * CONCEPT_POINTS);
 
 export default function SessionPage({ id }) {
   const s = useLoad(() => api.session(id), [id]);
@@ -37,9 +49,49 @@ export default function SessionPage({ id }) {
   );
 }
 
+// ---------------------------------------------------------------- Bobo's notebook: one gem per concept
+function Notebook({ concepts, slots, refs, popped, compact = false, stagger = false }) {
+  return (
+    <div className={`notebook ${compact ? "compact" : ""}`} role="list" aria-label="Catatan Bobo">
+      {!compact && <span className="nb-label">catatan bobo</span>}
+      <ol>
+        {concepts.map((c, i) => {
+          const slot = slots[c.id] || "empty";
+          return (
+            <li key={c.id} ref={refs ? (el) => { refs.current[c.id] = el; } : undefined} role="listitem"
+              className={`gem g-${slot} ${popped?.[c.id] ? "pop" : ""}`} style={stagger ? { "--gd": `${i * 140}ms` } : undefined}
+              title={`${c.label}: ${STATUS_WORD[slot]}`}>
+              <i aria-hidden="true" />
+              <span className="gem-t">{c.short}</span>
+              <span className="sr-only">: {STATUS_WORD[slot]}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function BossNote({ belief, state, compact = false }) {
+  if (!belief) return null;
+  return (
+    <div className={`boss b-${state} ${compact ? "compact" : ""}`} role="note" aria-label={`Keyakinan Bobo: ${belief}. ${state === "broken" ? "Sudah dipatahkan." : "Masih dipercaya Bobo."}`}>
+      <span className="boss-label">{state === "broken" ? "keyakinan bobo · patah!" : state === "reinforced" ? "keyakinan bobo · makin yakin!!" : "keyakinan bobo"}</span>
+      <p>“{belief}”</p>
+      <span className="strike" aria-hidden="true" />
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- the classroom
 function Room({ id, data, phase, setPhase }) {
   const topic = data.topic;
+  const ids = useMemo(() => topic.concepts.map((c) => c.id), [topic]);
+  const misId = topic.misconception_concept;
+  const maxTurns = data.max_turns || 20;
+  const phone = useMedia("(max-width: 860px)");
+  const fine = useMedia("(pointer: fine)");
+
   const [state, setState] = useState(data.state);
   const [msgs, setMsgs] = useState(() => data.history.map((m) => ({ role: m.role, text: m.text })));
   const [text, setText] = useState("");
@@ -47,36 +99,53 @@ function Room({ id, data, phase, setPhase }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [showEval, setShowEval] = useState(() => { try { return localStorage.getItem("ajarin-eval") !== "0"; } catch { return true; } });
+  const [sound, setSoundState] = useState(soundOn);
   const [moodLabel, setMoodLabel] = useState("menyimak");
   const [offline, setOffline] = useState(false);
+  const [popped, setPopped] = useState({});
+  const [gain, setGain] = useState(null); // {n, key, connect}
+  const [banner, setBanner] = useState(null);
+  const [boss, setBoss] = useState(() => (data.state.misconception_fixed ? "broken" : data.state.misconception_reinforced ? "reinforced" : "active"));
+  const [briefing, setBriefing] = useState(() => {
+    try { return data.state.turns === 0 && !sessionStorage.getItem(`ajarin-brief-${id}`); } catch { return data.state.turns === 0; }
+  });
+  const [openV, setOpenV] = useState(null); // [message index, verdict index]
+  const [peekMaterial, setPeekMaterial] = useState(false);
+  const [announce, setAnnounce] = useState("");
   const bobo = useRef(null);
-  const chipRefs = useRef({});
+  const gemRefs = useRef({});
   const logRef = useRef(null);
   const inputRef = useRef(null);
   const [confirm, confirmDialog] = useConfirm();
 
-  const concepts = topic.concepts;
-  const understood = concepts.filter((c) => state.status[c.id] === "understood").length;
-  const misConcept = concepts.find((c) => c.id === topic.misconception_concept);
-  const notes = useMemo(() => concepts.filter((c) => data.state.status[c.id] === "understood").map((c) => c.short), []); // eslint-disable-line react-hooks/exhaustive-deps
   const teaching = phase === "teach";
+  const slots = Object.fromEntries(ids.map((cid) => [cid, slotOf(state.status[cid], cid, state, misId)]));
+  const understood = ids.filter((cid) => state.status[cid] === "understood").length;
+  const allDone = understood === ids.length;
+  const score = conceptScore(state.status, ids);
+  const left = maxTurns - state.turns;
+  const lastBobo = [...msgs].reverse().find((m) => m.role === "bobo")?.text || "";
+  const notes = useMemo(() => topic.concepts.filter((c) => data.state.status[c.id] === "understood").map((c) => c.short), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { try { localStorage.setItem("ajarin-eval", showEval ? "1" : "0"); } catch { /* ignore */ } }, [showEval]);
-  useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" }); }, [msgs, busy]);
-  useEffect(() => {
-    if (data.history.length === 1 && teaching) {
-      const t = setTimeout(() => { bobo.current?.flash("proud", 2.4); bobo.current?.talk(data.history[0].text); }, 400);
-      return () => clearTimeout(t);
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: reducedMotion() ? "auto" : "smooth" }); }, [msgs, busy]);
+
+  function startTeaching() {
+    try { sessionStorage.setItem(`ajarin-brief-${id}`, "1"); } catch { /* ignore */ }
+    setBriefing(false);
+    bobo.current?.flash("excited", 2.2);
+    setTimeout(() => { bobo.current?.flash("proud", 2.6); bobo.current?.talk(data.history[0]?.text); }, 900);
+    if (fine) setTimeout(() => inputRef.current?.focus(), 50);
+  }
 
   async function send(e) {
     e?.preventDefault();
     const t = text.trim();
-    if (!t || busy) return;
+    if (!t || busy || left <= 0) return;
     setErr("");
     setBusy(true);
     setText("");
+    setOpenV(null);
     setMsgs((m) => [...m, { role: "student", text: t }]);
     const before = state;
     try {
@@ -85,17 +154,10 @@ function Room({ id, data, phase, setPhase }) {
       setMsgs((m) => {
         const copy = [...m];
         copy[copy.length - 1] = { ...copy[copy.length - 1], verdicts: out.verdicts };
-        return [...copy, { role: "bobo", text: out.bobo, mood: out.mood }];
+        return [...copy, { role: "bobo", text: out.bobo }];
       });
       setState(out.state);
-      const fixed = !before.misconception_fixed && out.state.misconception_fixed;
-      bobo.current?.flash(fixed ? "aha" : MOOD[out.mood] || "neutral", fixed ? 3 : 2.6);
-      bobo.current?.talk(out.bobo);
-      concepts.forEach((c, i) => {
-        if (out.state.status[c.id] === "understood" && before.status[c.id] !== "understood") {
-          setTimeout(() => bobo.current?.learn(c.short, chipRefs.current[c.id]), 700 + i * 120);
-        }
-      });
+      react(before, out);
     } catch (ex) {
       setErr(ex.message);
       setText(t);
@@ -103,121 +165,244 @@ function Room({ id, data, phase, setPhase }) {
       bobo.current?.flash("confused", 2);
     } finally {
       setBusy(false);
-      if (matchMedia("(pointer: fine)").matches) inputRef.current?.focus(); // on phones, keep Bobo in view
+      if (fine) inputRef.current?.focus(); // on phones, keep Bobo in view instead of opening the keyboard again
     }
   }
 
+  // one reaction per turn, by priority: the boss, new gems, then Bobo's own mood
+  function react(before, out) {
+    const after = out.state;
+    const ups = topic.concepts.filter((c) => RANK[after.status[c.id]] > RANK[before.status[c.id]]);
+    const gained = conceptScore(after.status, ids) - conceptScore(before.status, ids);
+    const broke = !before.misconception_fixed && after.misconception_fixed;
+    const smug = out.mood === "proud";
+
+    if (gained > 0) setGain({ n: gained, key: Date.now(), connect: ups.length >= 2 });
+    if (ups.length) {
+      setPopped(Object.fromEntries(ups.map((c) => [c.id, Date.now()])));
+      setTimeout(() => setPopped({}), 900);
+      ups.forEach((c, i) => {
+        if (after.status[c.id] === "understood") setTimeout(() => bobo.current?.learn(c.short, gemRefs.current[c.id]), 500 + i * 160);
+      });
+    }
+
+    if (broke) {
+      setBoss("broken");
+      setBanner({ title: "Bos kalah!", sub: "Bobo nggak sok yakin lagi. Kamu berhasil meluruskan keyakinannya.", key: Date.now() });
+      setTimeout(() => setBanner(null), 3200);
+      bobo.current?.flash("surprised", 0.9);
+      setTimeout(() => bobo.current?.flash("aha", 3), 900);
+      play("boss");
+      buzz(60);
+    } else if (smug) {
+      setBoss("reinforced");
+      bobo.current?.flash("proud", 3);
+      play("smug");
+    } else if (ups.some((c) => after.status[c.id] === "understood")) {
+      bobo.current?.flash("happy", 2.6);
+      play("gem");
+    } else if (ups.length) {
+      bobo.current?.flash("curious", 2.4);
+      play("half");
+    } else {
+      bobo.current?.flash(MOOD[out.mood] || "neutral", 2.4);
+    }
+    bobo.current?.talk(out.bobo);
+
+    const said = out.verdicts.map((v) => `${topic.concepts.find((c) => c.id === v.concept_id)?.short}: ${VERDICT[v.verdict]?.[2] || v.verdict}`);
+    setAnnounce(`${said.join(". ") || "Belum menyentuh konsep mana pun"}. Skor konsep ${conceptScore(after.status, ids)} dari ${CONCEPT_POINTS}.${broke ? " Keyakinan keliru Bobo patah." : ""}`);
+  }
+
   async function toTransfer() {
-    const left = concepts.length - understood;
-    if (left > 0) {
-      const ok = await confirm({ title: "Lanjut ke uji mandiri?", ok: "Lanjut uji mandiri", cancel: "Ajari lagi",
-        body: `Masih ada ${left} konsep yang belum Bobo pahami${!state.misconception_fixed ? ", dan keyakinan kelirunya belum diluruskan" : ""}. Setelah lanjut, sesi mengajar ini selesai.` });
+    const missing = ids.length - understood;
+    if (missing > 0 && left > 0) {
+      const ok = await confirm({ title: "Lanjut ke uji solo?", ok: "Lanjut uji solo", cancel: "Ajari lagi",
+        body: `Masih ada ${missing} konsep yang belum Bobo pahami${boss !== "broken" ? ", dan keyakinan kelirunya belum patah" : ""}. Setelah lanjut, sesi mengajar ini selesai.` });
       if (!ok) return;
     }
     setPhase("transfer");
   }
 
-  const placeholder = state.turns === 0 ? `Mulai jelaskan ${topic.title} ke Bobo…` : "Lanjutkan penjelasanmu…";
+  // sentence starters: they give the shape of an explanation, never the content
+  const starters = useMemo(() => {
+    const list = [];
+    if (/contoh/i.test(lastBobo)) list.push(["Contohnya: …", "Contohnya: "]);
+    if (boss !== "broken" && state.turns >= 1) list.push(["Sebenarnya nggak selalu gitu, karena …", "Sebenarnya nggak selalu gitu, karena "]);
+    list.push(["Misalnya …", "Misalnya, "], ["Bedanya … dan … itu …", "Bedanya "], ["Soalnya …", "Soalnya "], ["Kalau … nggak ada, maka …", "Kalau "]);
+    return list.slice(0, 4);
+  }, [lastBobo, boss, state.turns]);
+  const stuck = msgs.filter((m) => m.role === "student").slice(-2);
+  const nextGap = topic.concepts.find((c) => state.status[c.id] !== "understood" && c.pages?.length);
+  const showPeek = state.chapter_id && nextGap && stuck.length === 2 && stuck.every((m) => m.verdicts && m.verdicts.length === 0);
+
+  function insert(starter) {
+    setText((t) => (t.trim() ? `${t.trimEnd()} ${starter}` : starter));
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    });
+  }
+
+  const tools = (
+    <div className="bar-tools">
+      <button type="button" className="tool" aria-pressed={sound} aria-label={sound ? "Matikan suara" : "Nyalakan suara"} title={sound ? "Suara nyala" : "Suara mati"}
+        onClick={() => { setSound(!sound); setSoundState(!sound); }}>{sound ? "♪" : "♪̸"}</button>
+      {teaching && (
+        <button type="button" className="tool" aria-pressed={showEval} aria-label={showEval ? "Sembunyikan penilaian Evaluator" : "Tampilkan penilaian Evaluator"} title="Penilaian Evaluator"
+          onClick={() => setShowEval((v) => !v)}><Icon name={showEval ? "eye" : "eyeoff"} size={14} /></button>
+      )}
+    </div>
+  );
+
   return (
     <div className={`classroom ${teaching ? "" : "is-transfer"}`}>
-      <Win title={teaching ? `kelas · ${topic.title}` : "uji mandiri · bobo dan AI dimatikan"} className="classwin">
+      <Win title={teaching ? `kelas · ${topic.title}` : "uji solo · bobo tidur, AI mati"} className="classwin" right={tools}>
         <div className="cw-body">
-          <div className="panggung">
-            <div className="hud">
-              <span className="hudchip">giliran <b>{state.turns}</b></span>
-              <span className="hudchip">bobo <b>{teaching ? moodLabel : "tidur"}</b></span>
-            </div>
+          <div className={`panggung ${teaching ? "" : "lamp"}`}>
+            {teaching && !briefing && <BossNote belief={topic.belief} state={boss} compact={phone} />}
+            <span className="moodchip">bobo · <b>{moodLabel}</b></span>
             <Bobo ref={bobo} className="stage-bobo" mood={teaching ? "neutral" : "sleepy"} busy={busy} typing={focus && text.trim().length > 0}
-              notes={notes} fill={0.66} lift={0.08} turn={0.32} sleepAfter={teaching ? 75 : 0} onMood={(_, l) => setMoodLabel(l)} label="Bobo, murid yang kamu ajari" />
+              notes={notes} fill={phone ? 1.32 : 0.62} lift={phone ? -0.36 : 0.06} turn={phone ? 0.18 : 0.3} crop={phone}
+              sleepAfter={teaching ? 75 : 0} onMood={(_, l) => setMoodLabel(l)} label="Bobo, murid yang kamu ajari" />
             <div className="podium" aria-hidden="true" />
-            <div className="mission">
-              <Icon name="target" size={16} />
-              {state.misconception_fixed
-                ? <span><b>Misi beres.</b> Keyakinan keliru Bobo soal {misConcept?.label} sudah kamu luruskan.</span>
-                : <span><b>Misi:</b> Bobo salah paham soal <b>{misConcept?.label}</b>. Luruskan dengan alasan, bukan cuma “kamu salah”.</span>}
-            </div>
+            {phone && <p className="speech">{teaching ? lastBobo : "Zzz… (Bobo tidur, kamu sendirian sekarang)"}</p>}
+            {teaching && !briefing && <Notebook concepts={topic.concepts} slots={slots} refs={gemRefs} popped={popped} compact={phone} />}
+            {banner && (
+              <div className="banner" key={banner.key} role="status">
+                <b>{banner.title}</b>
+                <span>{banner.sub}</span>
+              </div>
+            )}
           </div>
 
           {teaching ? (
             <div className="chatcol">
-              <p className="mission-inline small">
-                <Icon name="target" size={14} />
-                {state.misconception_fixed ? <span><b>Misi beres.</b> Keyakinan keliru Bobo sudah kamu luruskan.</span>
-                  : <span><b>Misi:</b> luruskan keyakinan Bobo soal <b>{misConcept?.label}</b>.</span>}
-              </p>
-              <div className="cc-head">
-                <div className="cchips" aria-label="Konsep yang perlu dijelaskan">
-                  {concepts.map((c) => {
-                    const [tone, label] = STATUS[state.status[c.id]] || STATUS.unknown;
-                    return <span key={c.id} ref={(el) => { chipRefs.current[c.id] = el; }} className={`chip t-${tone}`} title={`${c.label}: ${label}`}>{c.short}</span>;
-                  })}
-                </div>
-                <div className="cc-progress">
-                  <span className="mono small"><b>{understood}</b>/{concepts.length} dipahami</span>
-                  <label className="switch"><input type="checkbox" checked={showEval} onChange={(e) => setShowEval(e.target.checked)} /><span>Penilaian Evaluator</span></label>
-                </div>
+              <div className="cc-top">
+                <span className="turns mono">giliran <b>{state.turns}</b>/{maxTurns}</span>
+                <span className="scorepill" aria-label={`Skor konsep ${score} dari ${CONCEPT_POINTS}`}>
+                  skor konsep <b className="mono">{score}</b><span className="mono muted">/{CONCEPT_POINTS}</span>
+                  {gain && <span key={gain.key} className="gain mono" aria-hidden="true">+{gain.n}{gain.connect ? " · koneksi!" : ""}</span>}
+                </span>
               </div>
+              <div className="sr-only" aria-live="polite">{announce}</div>
 
-              <div className="log" ref={logRef} aria-live="polite">
+              <div className="log" ref={logRef}>
                 {msgs.map((m, i) => (
-                  <div key={i} className={`msg ${m.role === "bobo" ? "bo" : "me"}`}>
-                    <p>{m.text}</p>
-                    {showEval && m.verdicts && <Verdicts verdicts={m.verdicts} concepts={concepts} />}
-                    {showEval && m.role === "student" && m.verdicts && m.verdicts.length === 0 && <div className="verdicts"><span className="vchip t-idle">belum menyentuh konsep mana pun</span></div>}
-                  </div>
+                  <Message key={i} m={m} i={i} concepts={topic.concepts} showEval={showEval} openV={openV} setOpenV={setOpenV} />
                 ))}
-                {busy && <div className="msg bo typing"><p><span className="dots"><i /><i /><i /></span></p><small className="muted">Evaluator sedang menilai…</small></div>}
+                {busy && <div className="msg bo typing"><p><span className="dots"><i /><i /><i /></span></p><small className="muted">Bobo lagi mikir, Evaluator lagi menilai…</small></div>}
               </div>
 
               {err && <ErrorBox error={{ message: err }} />}
-              {offline && <p className="offline-note small"><Icon name="info" size={14} /> Mode offline: penilaian memakai kata kunci, bukan AI.</p>}
-              <form className="ask" onSubmit={send}>
-                <textarea ref={inputRef} rows={2} value={text} maxLength={2000} placeholder={placeholder} aria-label="Penjelasanmu untuk Bobo"
-                  onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
-                  onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
-                <Btn kind="aqua" icon="send" busy={busy} disabled={!text.trim()} onClick={send} aria-label="Kirim">Kirim</Btn>
-              </form>
+              {allDone && !busy && (
+                <div className="nudge ok">
+                  <span><b>Bobo udah paham semua konsep!</b> {boss === "broken" ? "Keyakinan kelirunya juga sudah patah." : "Tinggal patahin keyakinan kelirunya, atau langsung uji solo."}</span>
+                  <Btn kind="aqua" size="sm" iconRight="right" onClick={toTransfer}>Uji solo</Btn>
+                </div>
+              )}
+              {!allDone && left > 0 && left <= 3 && <p className="nudge calm small">Sisa {left} giliran lagi. Fokus ke konsep yang gemnya masih kosong.</p>}
+              {left <= 0 && (
+                <div className="nudge">
+                  <span>Giliran habis. Saatnya Bobo tidur dan kamu uji solo.</span>
+                  <Btn kind="aqua" size="sm" iconRight="right" onClick={() => setPhase("transfer")}>Uji solo</Btn>
+                </div>
+              )}
+
+              {left > 0 && (
+                <>
+                  <div className="starters" aria-label="Awal kalimat">
+                    {showPeek && <button type="button" className="starter peek" onClick={() => setPeekMaterial(true)}><Icon name="book" size={13} /> Intip materi hal. {nextGap.pages[0]}</button>}
+                    {starters.map(([label, value]) => <button key={label} type="button" className="starter" onClick={() => insert(value)}>{label}</button>)}
+                  </div>
+                  <form className="ask" onSubmit={send}>
+                    <textarea ref={inputRef} rows={2} value={text} maxLength={2000} placeholder={state.turns === 0 ? `Mulai jelasin ${topic.title} ke Bobo…` : "Lanjutkan penjelasanmu…"} aria-label="Penjelasanmu untuk Bobo"
+                      onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onChange={(e) => setText(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && fine) { e.preventDefault(); send(); } }} />
+                    <Btn kind="aqua" icon="send" busy={busy} disabled={!text.trim()} onClick={send} aria-label="Kirim">Kirim</Btn>
+                  </form>
+                </>
+              )}
               <div className="cc-foot">
-                <span className="muted small">Enter untuk kirim · Shift+Enter baris baru</span>
-                <Btn kind={understood === concepts.length ? "aqua" : "silver"} size="sm" iconRight="right" disabled={state.turns < 1 || busy} onClick={toTransfer}>Selesai, uji mandiri</Btn>
+                <span className="muted small">{offline ? "Mode offline: penilaian dari aturan sederhana, bukan AI." : fine ? "Enter untuk kirim · Shift+Enter baris baru" : ""}</span>
+                <Btn kind={allDone ? "aqua" : "ghost"} size="sm" iconRight="right" disabled={state.turns < 1 || busy} onClick={toTransfer}>Selesai, uji solo</Btn>
               </div>
             </div>
           ) : (
-            <Transfer id={id} onDone={() => setPhase("report")} onResult={(ok) => bobo.current?.flash(ok ? "excited" : "embarrassed", 3)} />
+            <Transfer id={id} onDone={() => setPhase("report")}
+              onResult={(ok) => {
+                if (ok) { bobo.current?.flash("surprised", 0.8); setTimeout(() => bobo.current?.flash("proud", 3.2), 800); play("right"); }
+                else { bobo.current?.flash("thinking", 3); play("soft"); }
+              }} />
           )}
         </div>
+
+        {briefing && teaching && (
+          <Briefing topic={topic} maxTurns={maxTurns} onStart={startTeaching} />
+        )}
       </Win>
+      {peekMaterial && state.chapter_id && <MaterialText chapterId={state.chapter_id} onClose={() => setPeekMaterial(false)} />}
       {confirmDialog}
     </div>
   );
 }
 
-function Verdicts({ verdicts, concepts }) {
-  const [open, setOpen] = useState(null);
-  if (!verdicts.length) return null;
+function Message({ m, i, concepts, showEval, openV, setOpenV }) {
+  const open = openV && openV[0] === i ? m.verdicts?.[openV[1]] : null;
   const label = (cid) => concepts.find((c) => c.id === cid)?.short || cid;
   return (
-    <div className="verdicts">
-      {verdicts.map((v, i) => {
-        const [tone, word] = VERDICT[v.verdict] || ["idle", v.verdict];
-        return (
-          <button key={i} type="button" className={`vchip t-${tone}`} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
-            {label(v.concept_id)} · {word}
-          </button>
-        );
-      })}
-      {open != null && verdicts[open] && (
-        <div className="vnote">
-          <p>{verdicts[open].note}</p>
-          {verdicts[open].evidence_quote && <p className="muted">Bagian yang dinilai: “{verdicts[open].evidence_quote}”</p>}
+    <div className={`msg ${m.role === "bobo" ? "bo" : "me"}`}>
+      <p>{open?.evidence_quote ? highlight(m.text, open.evidence_quote) : m.text}</p>
+      {showEval && m.verdicts && (
+        <div className="verdicts" aria-label="Penilaian Evaluator untuk pesan ini">
+          {m.verdicts.length === 0 && <span className="vchip v-empty">belum menyentuh konsep mana pun</span>}
+          {m.verdicts.map((v, j) => {
+            const [cls, , word] = VERDICT[v.verdict] || ["empty", "", v.verdict];
+            const isOpen = openV && openV[0] === i && openV[1] === j;
+            return (
+              <button key={j} type="button" className={`vchip v-${cls}`} aria-expanded={!!isOpen} onClick={() => setOpenV(isOpen ? null : [i, j])}>
+                <span className={`gem g-${cls} mini`} aria-hidden="true"><i /></span>{label(v.concept_id)} · {word}
+              </button>
+            );
+          })}
+          {open && <p className="vnote"><Icon name="info" size={13} /> {open.note}</p>}
         </div>
       )}
     </div>
   );
 }
 
-// ---------------------------------------------------------------- transfer question (no Bobo, no AI)
+function highlight(text, quote) {
+  const q = quote.replace(/\.\.\.$/, "");
+  const at = text.indexOf(q);
+  if (at < 0) return text;
+  return [text.slice(0, at), <mark key="m">{text.slice(at, at + q.length)}</mark>, text.slice(at + q.length)];
+}
+
+// ---------------------------------------------------------------- mission briefing before the first message
+function Briefing({ topic, maxTurns, onStart }) {
+  return (
+    <div className="briefing" role="dialog" aria-modal="false" aria-labelledby="brief-h">
+      <div className="brief-card">
+        <span className="label">misi hari ini</span>
+        <h2 id="brief-h">Ajarin Bobo <span>{topic.title}</span></h2>
+        <BossNote belief={topic.belief} state="active" />
+        <div className="brief-goal">
+          <b>Bobo perlu paham {topic.concepts.length} konsep</b>
+          <Notebook concepts={topic.concepts} slots={{}} />
+        </div>
+        <ul className="brief-rules">
+          <li><Icon name="chat" size={16} /><span>Jelasin pakai kata-katamu sendiri. Tiap konsep yang Bobo pahami jadi gem di catatannya.</span></li>
+          <li><Icon name="target" size={16} /><span>Patahin keyakinan Bobo pakai <b>alasan</b>, bukan cuma bilang “salah”.</span></li>
+          <li><Icon name="lock" size={16} /><span>Terakhir ada 1 soal solo: Bobo tidur, AI mati.</span></li>
+        </ul>
+        <p className="muted small">Maks {maxTurns} giliran. Nggak ada timer kok, santai aja.</p>
+        <Btn kind="aqua" size="lg" icon="play" onClick={onStart}>Mulai ngajar!</Btn>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- solo question (no Bobo, no AI)
 function Transfer({ id, onDone, onResult }) {
   const q = useLoad(() => api.transferQuestion(id), [id]);
   const [picked, setPicked] = useState(null);
@@ -254,9 +439,12 @@ function Transfer({ id, onDone, onResult }) {
   const traceDone = !result?.trace || shown >= result.trace.length;
   return (
     <div className="chatcol transfer">
-      <div className="tf-head">
-        <span className="label"><Icon name="lock" size={13} /> tanpa bantuan</span>
-        <p className="muted small">Bobo sedang tidur dan AI dimatikan. Kerjakan dari pemahamanmu sendiri.</p>
+      <div className="solo-head">
+        <span className="solo-lock" aria-hidden="true"><Icon name="lock" size={18} /></span>
+        <div>
+          <b>Ssst… sekarang kamu sendirian.</b>
+          <p className="muted small">Bobo tidur dan AI dimatikan. Satu soal ini nunjukin kamu bisa menerapkannya tanpa bantuan.</p>
+        </div>
       </div>
       <p className="tf-q">{d.question}</p>
       {d.array && (
@@ -281,79 +469,175 @@ function Transfer({ id, onDone, onResult }) {
         })}
       </div>
       {!result ? (
-        <div className="tf-act"><Btn kind="aqua" icon="check" busy={busy} disabled={picked == null} onClick={answer}>Kunci jawaban</Btn></div>
+        <div className="tf-act"><Btn kind="aqua" size="lg" icon="lock" busy={busy} disabled={picked == null} onClick={answer}>Kunci jawaban</Btn></div>
       ) : (
         <div className={`tf-result ${result.correct ? "ok" : "bad"}`}>
-          <b>{result.correct ? "Benar! Kamu bisa menerapkannya sendiri." : "Belum tepat."}</b>
+          <b>{result.correct ? "Kok kamu bisa?! Keren, kamu bisa menerapkannya sendiri." : "Belum tepat. Nggak papa, kita cek bareng."}</b>
           {result.explanation && <p>{result.explanation}</p>}
           {result.trace && (
             <ol className="trace mono">
               {result.trace.slice(0, shown).map((s, i) => <li key={i}>low={s.low} high={s.high} mid={s.mid} · {s.note}</li>)}
             </ol>
           )}
-          {traceDone && <Btn kind="aqua" iconRight="right" onClick={onDone}>Lihat rapor</Btn>}
+          {traceDone && <Btn kind="aqua" iconRight="right" onClick={onDone}>Lihat hasil</Btn>}
         </div>
       )}
     </div>
   );
 }
 
-// ---------------------------------------------------------------- report
-const CAL = { calibrated: ["ok", "happy"], overconfident: ["bad", "embarrassed"], underconfident: ["accent", "love"] };
+// ---------------------------------------------------------------- results
+const CAL = {
+  calibrated: ["ok", "Rasa pahammu bisa dipercaya untuk bab ini.", "sudah tepat"],
+  overconfident: ["bad", "Santai, yang kita yakini tapi ternyata keliru justru paling nempel setelah dibenerin. Mulai dari daftar baca ulang di bawah.", "terlalu pede"],
+  underconfident: ["accent", "Kamu lebih paham dari yang kamu kira. Lain kali boleh lebih pede.", "merendah"],
+};
+const CONF_WORD = ["", "belum paham", "baru dengar", "paham sedikit", "lumayan", "cukup paham", "paham betul", "bisa ngajar"];
+
+const edge = (pct) => (pct > 85 ? "er" : pct < 15 ? "el" : "");
+
+function useCountUp(target, run) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    if (!run) return;
+    if (reducedMotion()) { setV(target); return; }
+    let raf;
+    const t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / 900);
+      setV(Math.round(target * (1 - (1 - k) ** 3)));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, run]);
+  return v;
+}
+
+function Confetti() {
+  const bits = useMemo(() => Array.from({ length: 36 }, (_, i) => ({
+    left: Math.random() * 100, delay: Math.random() * 0.5, dur: 1.8 + Math.random() * 1.2, rot: Math.random() * 360,
+    color: ["var(--bobo)", "var(--c-teal)", "var(--c-coral)", "var(--c-mint)", "var(--c-violet)"][i % 5],
+  })), []);
+  if (reducedMotion()) return null;
+  return (
+    <div className="confetti" aria-hidden="true">
+      {bits.map((b, i) => <i key={i} style={{ left: `${b.left}%`, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s`, background: b.color, transform: `rotate(${b.rot}deg)` }} />)}
+    </div>
+  );
+}
+
 function Report({ id, data }) {
   const r = useLoad(() => api.report(id), [id]);
   const projectId = data.project_id;
   const proj = useLoad(() => (projectId ? api.project(projectId) : Promise.resolve(null)), [projectId]);
   const [again, setAgain] = useState(false);
-  const [bars, setBars] = useState(false);
-  useEffect(() => { if (r.data) requestAnimationFrame(() => setBars(true)); }, [r.data]);
-
-  if (!r.data) return r.error ? <ErrorBox error={r.error} onRetry={r.reload} /> : <Spinner label="Menyusun rapor…" />;
+  const [skip, setSkip] = useState(false);
+  const [played, setPlayed] = useState(false);
   const rep = r.data;
-  const [tone, mood] = CAL[rep.calibration.code] || ["idle", "neutral"];
-  const mastered = rep.score_pct >= 80 && rep.transfer.correct;
-  const conceptPts = Math.round(rep.score_pct - (rep.transfer.correct ? 30 : 0));
+  const mastered = rep ? rep.score_pct >= 80 && rep.transfer.correct : false;
+  const count = useCountUp(rep?.score_pct || 0, !!rep);
+
+  useEffect(() => {
+    if (!rep || played) return;
+    setPlayed(true);
+    const t = setTimeout(() => play(mastered ? "win" : "soft"), 500);
+    return () => clearTimeout(t);
+  }, [rep, mastered, played]);
+
+  if (!rep) return r.error ? <ErrorBox error={r.error} onRetry={r.reload} /> : <Spinner label="Menyusun hasil…" />;
+  const [tone, calLine, calWord] = CAL[rep.calibration.code] || ["idle", "", ""];
+  const transferPts = rep.transfer.correct ? 30 : 0;
+  const conceptPts = rep.score_pct - transferPts;
   const chapters = proj.data?.chapters || [];
   const idx = chapters.findIndex((c) => c.id === rep.chapter_id);
   const nextCh = idx >= 0 ? chapters.slice(idx + 1).find((c) => c.learning.status !== "mastered") : null;
-  const chapterTitle = data.topic.title;
+  const title = data.topic.title;
+  const slots = Object.fromEntries(rep.concepts.map((c) => [c.id, c.status === "understood" ? "full" : c.status === "partial" ? "half" : c.status === "misconception" && (c.id !== rep.misconception.concept || rep.misconception.reinforced) ? "wrong" : "empty"]));
+  const concepts = data.topic.concepts;
+  const mis = rep.misconception;
+  const gaps = [];
+  if (rep.score_pct < 80) gaps.push(`butuh skor 80, kamu ${rep.score_pct}`);
+  if (!rep.transfer.correct) gaps.push("soal solo belum benar");
 
   return (
-    <div className="report">
-      <Win title={`rapor · ${chapterTitle}`} className="rep-hero">
+    <div className={`report ${skip ? "skip" : ""}`} onClick={() => setSkip(true)}>
+      <Win title={`hasil · ${title}`} className="rep-hero">
+        {mastered && <Confetti />}
         <div className="rh-body">
           <div className="rh-stage" aria-hidden="true">
-            <Bobo mood={mastered ? "excited" : mood} notes={rep.concepts.filter((c) => c.status === "understood").map((c) => c.label)} fill={0.82} turn={-0.2} />
+            <Bobo mood={mastered ? "excited" : rep.calibration.code === "overconfident" ? "embarrassed" : "happy"} notes={rep.concepts.filter((c) => c.status === "understood").map((c) => c.label)} fill={0.8} turn={-0.2} />
             <div className="podium" />
           </div>
           <div className="rh-text">
-            <span className="label">rapor sesi</span>
-            <div className="score">
-              <b>{rep.score_pct}</b><span>/100</span>
-              {mastered ? <Chip tone="ok">bab dikuasai</Chip> : <Chip tone="warn">belum dikuasai</Chip>}
+            <div className="rv" style={{ "--d": "100ms" }}>
+              {mastered
+                ? <div className="stamp">bab dikuasai</div>
+                : <div className="gapline"><b>{rep.score_pct >= 65 ? "Tinggal dikit lagi:" : "Belum dikuasai:"}</b> {gaps.join(" dan ")}.</div>}
             </div>
-            <h2 className={`cal-title t-${tone}`}>{rep.calibration.title}</h2>
-            <p className="muted">{rep.calibration.detail}</p>
-            <div className="cal">
-              <div className="cal-row"><span>Keyakinanmu</span><div className="barr"><i className="conf" style={{ width: bars ? `${rep.confidence_pct}%` : 0 }} /></div><b className="mono">{rep.confidence_pct}</b></div>
-              <div className="cal-row"><span>Hasil terukur</span><div className="barr"><i style={{ width: bars ? `${rep.score_pct}%` : 0 }} /></div><b className="mono">{rep.score_pct}</b></div>
+            <div className="rv" style={{ "--d": "500ms" }}>
+              <Notebook concepts={concepts} slots={slots} stagger />
             </div>
-            <p className="formula small mono">skor = {conceptPts}/70 dari konsep + {rep.transfer.correct ? 30 : 0}/30 dari uji mandiri</p>
+            <div className={`rv bossline b-${mis.fixed ? "broken" : mis.reinforced ? "reinforced" : "active"}`} style={{ "--d": "1300ms" }}>
+              <Icon name="target" size={16} />
+              <span>
+                {mis.fixed ? <><b>Keyakinan keliru Bobo patah.</b> Dulu dia yakin “{mis.belief}”</>
+                  : mis.reinforced ? <><b>Bobo malah makin yakin:</b> “{mis.belief}” Bahas lagi bagian ini, ya.</>
+                    : <><b>Keyakinan keliru Bobo belum disentuh:</b> “{mis.belief}”</>}
+              </span>
+            </div>
+            <div className="rv score" style={{ "--d": "1800ms" }}>
+              <b className="mono-num">{skip ? rep.score_pct : count}</b><span>/100</span>
+              <small className="mono">{conceptPts} dari ngajar + {transferPts} dari soal solo</small>
+            </div>
+            <div className="rv calib" style={{ "--d": "2400ms" }}>
+              <div className="track" role="img" aria-label={`Tebakanmu ${rep.confidence_pct}, hasilmu ${rep.score_pct}`}>
+                <span className={`mark guess ${edge(rep.confidence_pct)}`} style={{ left: `${rep.confidence_pct}%` }}><i /><em>tebakanmu {rep.confidence}/7</em></span>
+                <span className={`mark real ${edge(rep.score_pct)}`} style={{ left: `${rep.score_pct}%` }}><i /><em>hasilmu {rep.score_pct}</em></span>
+              </div>
+              <p><span className={`calchip t-${tone}`}>{calWord}</span> {calLine}</p>
+              <p className="muted small">Kamu bilang “{CONF_WORD[rep.confidence]}” ({rep.confidence}/7 ≈ {rep.confidence_pct} dari 100).</p>
+            </div>
           </div>
         </div>
+        {!skip && <button type="button" className="skipbtn" onClick={(e) => { e.stopPropagation(); setSkip(true); }}>Lewati animasi</button>}
       </Win>
 
+      <div className="rep-cta">
+        {rep.chapter_id ? (
+          <>
+            {nextCh && mastered && <Btn kind="aqua" size="lg" iconRight="right" onClick={() => go(paths.chapter(nextCh.id))}>Lanjut bab: {nextCh.title}</Btn>}
+            <Btn kind={mastered ? "silver" : "aqua"} size="lg" icon="refresh" onClick={(e) => { e.stopPropagation(); setAgain(true); }}>Ajarin ulang</Btn>
+            <Btn kind="ghost" icon="left" onClick={() => go(paths.chapter(rep.chapter_id, "riwayat"))}>Kembali ke bab</Btn>
+          </>
+        ) : (
+          <>
+            <Btn kind="aqua" size="lg" icon="plus" onClick={() => go(paths.shelf())}>Buat proyek dengan materimu</Btn>
+            <Btn kind="silver" size="lg" icon="refresh" onClick={(e) => { e.stopPropagation(); setAgain(true); }}>Coba demo lagi</Btn>
+          </>
+        )}
+      </div>
+
       <div className="rep-grid">
-        <Win title="per konsep" className="rep-concepts">
+        <Win title="yang bobo pahami" className="rep-concepts">
           <ol>
             {rep.concepts.map((c) => {
-              const [t, w] = STATUS[c.status] || STATUS.unknown;
+              const slot = slots[c.id];
               return (
-                <li key={c.id} className={`rc t-${t}`}>
-                  <div className="rc-head"><b>{c.label}</b><span className={`chip t-${t}`}>{w}</span></div>
+                <li key={c.id} className={`rc s-${slot}`}>
+                  <div className="rc-head">
+                    <span className={`gem g-${slot} solo`} aria-hidden="true"><i /></span>
+                    <b>{c.label}</b>
+                    <span className="rc-st">{STATUS_WORD[slot]}</span>
+                  </div>
                   {c.misconception_note && <p className="rc-mis"><Icon name="target" size={14} /> {c.misconception_note}</p>}
-                  {c.evidence && <p className="rc-ev">Kamu bilang: “{c.evidence}”</p>}
-                  {c.pages?.length > 0 && c.status !== "understood" && <p className="muted small mono">baca materi hal. {c.pages.join(", ")}</p>}
+                  {c.evidence && (
+                    <details className="rc-ev">
+                      <summary>lihat kata-katamu</summary>
+                      <p>“{c.evidence}”</p>
+                    </details>
+                  )}
+                  {c.pages?.length > 0 && slot !== "full" && <p className="muted small mono">baca materi hal. {c.pages.join(", ")}</p>}
                 </li>
               );
             })}
@@ -361,10 +645,10 @@ function Report({ id, data }) {
         </Win>
 
         <div className="rep-side">
-          <Win title="uji mandiri" className="rep-transfer">
+          <Win title="soal solo" className="rep-transfer">
             <div className="pad">
-              <Chip tone={rep.transfer.correct ? "ok" : "bad"}>{!rep.transfer.answered ? "belum dikerjakan" : rep.transfer.correct ? "benar" : "belum tepat"}</Chip>
-              <p className="small">{rep.transfer.correct ? "Kamu bisa menerapkannya tanpa bantuan AI." : "Penjelasanmu ke Bobo belum cukup untuk menerapkannya sendiri."}</p>
+              <span className={`calchip t-${rep.transfer.correct ? "ok" : "bad"}`}>{!rep.transfer.answered ? "belum dikerjakan" : rep.transfer.correct ? "benar" : "belum tepat"}</span>
+              <p className="small">{rep.transfer.correct ? "Kamu bisa menerapkannya tanpa bantuan AI." : "Penjelasanmu ke Bobo belum cukup untuk menerapkannya sendiri. Coba lagi setelah baca ulang."}</p>
               {rep.transfer.explanation && <p className="muted small">{rep.transfer.explanation}</p>}
             </div>
           </Win>
@@ -374,24 +658,10 @@ function Report({ id, data }) {
               <ul>{rep.reread.map((x, i) => <li key={i}>{x}</li>)}</ul>
             </div>
           )}
-          <div className="rep-next">
-            {rep.chapter_id ? (
-              <>
-                {mastered && nextCh && <Btn kind="aqua" iconRight="right" onClick={() => go(paths.chapter(nextCh.id))}>Bab berikutnya: {nextCh.title}</Btn>}
-                <Btn kind={mastered ? "silver" : "aqua"} icon="refresh" onClick={() => setAgain(true)}>Ulangi bab ini</Btn>
-                <Btn kind="ghost" icon="left" onClick={() => go(paths.chapter(rep.chapter_id, "riwayat"))}>Kembali ke bab</Btn>
-              </>
-            ) : (
-              <>
-                <Btn kind="aqua" icon="plus" onClick={() => go(paths.shelf())}>Buat proyek dengan materimu</Btn>
-                <Btn kind="silver" icon="refresh" onClick={() => setAgain(true)}>Coba demo lagi</Btn>
-              </>
-            )}
-          </div>
+          <p className="tip small"><Icon name="clock" size={14} /> Lusa, coba ajarin Bobo bab ini lagi tanpa buka catatan. Mengulang dengan jeda bikin lebih nempel.</p>
         </div>
       </div>
-      {again && <StartSession open onClose={() => setAgain(false)} chapter={rep.chapter_id ? { id: rep.chapter_id, title: chapterTitle } : null} topic={rep.chapter_id ? null : { id: data.state.topic_id, title: chapterTitle }} />}
+      {again && <StartSession open onClose={() => setAgain(false)} chapter={rep.chapter_id ? { id: rep.chapter_id, title } : null} topic={rep.chapter_id ? null : { id: data.state.topic_id, title }} />}
     </div>
   );
 }
-

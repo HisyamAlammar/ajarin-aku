@@ -25,8 +25,10 @@ def public_topic(topic: dict) -> dict:
     """What the student may see while teaching: never the material, the rubric criteria or the transfer answer."""
     return {
         "id": topic["id"], "title": topic["title"], "course": topic.get("course", ""),
-        "concepts": [{"id": c["id"], "label": c["label"], "short": c["short"]} for c in topic["concepts"]],
+        "concepts": [{"id": c["id"], "label": c["label"], "short": c["short"], "pages": c.get("pages", [])}
+                     for c in topic["concepts"]],
         "misconception_concept": topic["misconception"]["concept"],
+        "belief": topic["misconception"]["belief"],  # Bobo states it in his opening line
     }
 
 log = logging.getLogger("ajarin-aku")

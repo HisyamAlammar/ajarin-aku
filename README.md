@@ -168,13 +168,14 @@ CI membangun dan menyalakan stack yang sama di setiap push, lalu mengecek `/api/
 | Bab, tab Materi | Unggah PDF atau tempel teks. Langkah pemetaan terlihat langsung (baca, petakan, cek kutipan, simpan). Teks yang terbaca bisa dibuka dan dicari. |
 | Bab, tab Peta materi | Tiap konsep dengan penjelasan, kriteria yang dicek Evaluator, kata kunci, dan kutipan bernomor halaman (ditandai cocok/tidak cocok dengan materi). Pilih miskonsepsi yang dibawa Bobo, edit, setujui. Semua versi yang disetujui tersimpan dan bisa dipakai lagi. |
 | Bab, tab Riwayat | Grafik skor per sesi, keyakinan vs hasil, versi peta yang dipakai. |
-| Kelas (`#/sesi/:id`) | Bobo 3D bereaksi sesuai putusan Evaluator; putusan per konsep bisa dibuka. Lalu uji mandiri tanpa AI dan rapor. |
+| Kelas (`#/sesi/:id`) | Dibuka dengan briefing misi. Keyakinan keliru Bobo tampil sebagai catatan tempel ("bos") yang baru patah kalau Evaluator bilang sudah diluruskan. Tiap konsep jadi gem di catatan Bobo (kosong, setengah, penuh, atau silang), skor konsep yang tampil sama dengan skor rapor, dan putusan per konsep bisa dibuka (kata-kata yang dinilai disorot di pesanmu). Ada awal kalimat ("Misalnya…", "Bedanya…") yang tidak pernah memberi jawaban. Lalu uji solo tanpa AI dan layar hasil yang membuka satu per satu: status bab, gem, bos, skor, dan tebakan vs hasil. Suara bisa dimatikan. |
 
 Aturan transparansi:
 - Tanda "ditemukan di materi" pada kutipan selalu dihitung ulang oleh server saat peta disimpan atau disetujui, jadi tidak bisa dipalsukan dari browser.
 - Soal uji mandiri disembunyikan di peta (bisa diintip dengan peringatan), supaya ujinya tetap jujur.
 - Sesi menyimpan salinan peta versi yang berlaku saat itu. Mengedit peta tidak mengubah rapor lama.
 - Bab dihitung **dikuasai** kalau sesi terakhirnya skor ≥ 80 dan uji mandirinya benar.
+- Hadiah di kelas hanya dari perubahan putusan Evaluator, tidak pernah dari panjang atau banyaknya pesan. Tidak ada streak, nyawa, atau papan peringkat.
 - Sebelum ada login, proyek terikat ke id acak di browser (header `X-Ajarin-Client`).
 
 ## Struktur folder

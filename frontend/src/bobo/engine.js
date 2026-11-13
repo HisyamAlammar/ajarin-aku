@@ -9,6 +9,7 @@
 //   talk(text)          lip sync for a line shown elsewhere (the chat)
 //   learn(label, el)    a concept flies from `el` into Bobo's notebook and he writes it down
 //   setNotes(labels)    what is already written in the notebook
+//   layout(opts)        change the framing: fill, lift, turn, crop (close-up)
 //   dispose()
 // Returns null when WebGL is not available; callers show a flat fallback.
 import * as THREE from "three";
@@ -496,7 +497,7 @@ function applyRig(t, hl, lock) {
 if (!HAS3D) return null;
 
 const BOBO_H = 3.95, BOBO_W = 2.7;
-const fill = opts.fill ?? 0.8, lift = opts.lift ?? 0.05, turnBase = opts.turn ?? 0.25;
+let fill = opts.fill ?? 0.8, lift = opts.lift ?? 0.05, turnBase = opts.turn ?? 0.25, crop = !!opts.crop;
 const antVel = new THREE.Vector2(), antAng = new THREE.Vector2(), lastBulb = new THREE.Vector3();
 const eyeLook = [0, 0], headLook = [0, 0];
 let glance = [0, 0], glanceT = 0, idleNext = 2;
@@ -629,7 +630,8 @@ function frame(ts) {
   SQ.to(1 + (hopY > 0 ? clamp(vy * 0.03, -0.06, 0.1) : 0) - (antic > 0 ? 0.14 : 0) + Math.sin(t * 28) * 0.035 * amp.shake, dt);
 
   // stand at the bottom centre, as tall as the canvas allows
-  const sc = Math.max(0.05, Math.min(fill * 2 * halfH / BOBO_H, 0.92 * 2 * halfW / BOBO_W));
+  const byH = fill * 2 * halfH / BOBO_H; // crop: a close-up that may cut off his feet or sides
+  const sc = Math.max(0.05, crop ? byH : Math.min(byH, 0.92 * 2 * halfW / BOBO_W));
   PS.x = sc;
   bobo.scale.setScalar(sc);
   bobo.position.set((opts.x || 0) * halfW, -halfH + lift * 2 * halfH + hopY * sc, 0);
@@ -688,6 +690,12 @@ drawPad();
 
 return {
   setMood(k) { base = MOODS[k] ? k : "neutral"; },
+  layout(o) {
+    if (o.fill != null) fill = o.fill;
+    if (o.lift != null) lift = o.lift;
+    if (o.turn != null) turnBase = o.turn;
+    if (o.crop != null) crop = !!o.crop;
+  },
   flash(k, seconds = 3) { if (!MOODS[k]) return; wake(); temp = { key: k, until: performance.now() / 1000 + seconds }; },
   setBusy(b) { busy = !!b; if (b) wake(); },
   setTyping(b) { typing = !!b; if (b) wake(); },

@@ -52,9 +52,9 @@ def _find_by_keywords(topic: dict, text: str) -> dict[str, tuple[str, str]]:
         words = [k.lower() for k in c.get("keywords", []) if k.strip()]
         hits = sum(1 for k in words if k in t)
         if hits >= 2 or (words and hits == len(words)):
-            found[c["id"]] = ("correct", f"Menyebut {hits} kata kunci konsep ini.")
+            found[c["id"]] = ("correct", "Terdeteksi dari kata-katamu (mode offline, tanpa AI).")
         elif hits == 1:
-            found[c["id"]] = ("partial", "Menyebut satu kata kunci konsep ini.")
+            found[c["id"]] = ("partial", "Baru sebagian yang terdeteksi (mode offline, tanpa AI).")
     return found
 
 
@@ -99,35 +99,50 @@ _ASK = {
 
 
 def reply(topic: dict, before: dict[str, str], state: SessionState, result: EvaluationResult) -> str:
-    """Compose Bobo's answer from the state AFTER this turn's verdicts were applied."""
-    parts: list[str] = []
-    if result.misconception == "reinforced":
-        parts.append("Nah kan, berarti aman dipakai di array acak kayak [9, 2, 14, 5]. Oke, aku catat: nggak perlu urut!")
-    if any(v.verdict == "incorrect" and v.concept_id == "logn" for v in result.verdicts):
-        parts.append("Hmm, O(n)? Berarti sama aja kayak ngecek satu-satu dong... terus apa bedanya?")
+    """One reaction to the biggest thing that happened this turn, then one question. Never a list of grades."""
     demo = topic["id"] == "binary-search"
     labels = {c["id"]: c["label"] for c in topic["concepts"]}
-    for cid, st in state.status.items():
-        if st == "understood" and before.get(cid) != "understood":
-            parts.append(_BELIEF[cid] if demo and cid in _BELIEF else f"Oke, soal {labels[cid].lower()} aku mulai nangkep.")
-        elif st == "partial" and before.get(cid) != "partial":
-            if demo and cid in _PARTIAL:
-                parts.append(_PARTIAL[cid])
-            elif not demo:
-                parts.append(f"{labels[cid]}... aku nangkep sedikit, tapi belum lengkap.")
-    if all(v.verdict == "not_addressed" for v in result.verdicts):
-        parts.append(f"Hmm, aku belum nangkep hubungannya sama {topic['title'].lower()}. Bisa jelasin pakai contoh?")
-
     mis_id = topic["misconception"]["concept"]
-    question = None
-    if state.status.get(mis_id) == "misconception" and result.misconception != "reinforced" and state.turns >= 1:
+    newly = [cid for cid, st in state.status.items() if st == "understood" and before.get(cid) != "understood"]
+    partial = [cid for cid, st in state.status.items() if st == "partial" and before.get(cid) != "partial"]
+    wrong = [v.concept_id for v in result.verdicts if v.verdict == "incorrect"]
+
+    # reaction, by priority: the misconception, a newly understood concept, a partial one, a wrong one, nothing
+    if result.misconception == "corrected" or (mis_id in newly and before.get(mis_id) == "misconception"):
+        reaction = (_BELIEF["sorted"] if demo else
+                    f"Ohh! Jadi keyakinanku soal {labels[mis_id].lower()} itu keliru ya. Makasih udah ngelurusin!")
+    elif result.misconception == "reinforced":
+        reaction = ("Nah kan, berarti aman dipakai di array acak kayak [9, 2, 14, 5]. Oke, aku catat: nggak perlu urut!"
+                    if demo else "Tuh kan, aku bener! Udah kuduga dari awal.")
+    elif newly:
+        cid = newly[0]
+        reaction = _BELIEF[cid] if demo and cid in _BELIEF else f"Nah gitu dong! Soal {labels[cid].lower()} masuk catatan."
+    elif partial:
+        cid = partial[0]
+        reaction = _PARTIAL[cid] if demo and cid in _PARTIAL else f"{labels[cid]}... setengah nyantol nih."
+    elif demo and "logn" in wrong:
+        reaction = "Hmm, O(n)? Berarti sama aja kayak ngecek satu-satu dong..."
+    elif wrong:
+        reaction = f"Lho, soal {labels[wrong[0]].lower()} kok beda sama yang barusan ya?"
+    elif all(v.verdict == "not_addressed" for v in result.verdicts):
+        reaction = f"Hmm, aku belum nangkep hubungannya sama {topic['title'].lower()}."
+    else:
+        reaction = "Oke, aku dengerin."
+
+    # one question: why/how about a partial concept, the misconception, or the next concept
+    if partial and not (demo and partial[0] in _PARTIAL):
+        question = f"Kenapa bisa gitu? Kasih contoh dong."
+    elif partial:
+        question = None  # the demo's partial lines already end with a question
+    elif state.status.get(mis_id) == "misconception" and result.misconception != "reinforced" and state.turns >= 1:
         question = topic["misconception"]["probe"]
-    if question is None:
+    else:
         order = ("mid", "halve", "stop", "logn") if demo else [c["id"] for c in topic["concepts"]]
         nxt = next((cid for cid in order if state.status.get(cid) != "understood"), None)
         if nxt:
             question = _ASK.get(nxt) if demo else f"Terus, {labels[nxt].lower()} itu gimana? Jelasin pakai contoh dong."
-    if question is None and state.status.get(mis_id) != "understood":
-        question = topic["misconception"]["probe"]
-    parts.append(question or "Kayaknya aku udah paham semuanya! Sekarang giliran kamu buktiin tanpa bantuan siapa pun.")
-    return " ".join(parts)
+        elif state.status.get(mis_id) != "understood":
+            question = topic["misconception"]["probe"]
+        else:
+            question = "Kayaknya aku udah paham semuanya! Sekarang giliran kamu buktiin tanpa bantuan siapa pun."
+    return reaction if question is None else f"{reaction} {question}"

@@ -330,7 +330,7 @@ function MappingLive({ v }) {
   );
 }
 
-function MaterialText({ chapterId, onClose }) {
+export function MaterialText({ chapterId, onClose }) {
   const m = useLoad(() => api.material(chapterId), [chapterId]);
   const [q, setQ] = useState("");
   const pages = (m.data?.text || "").split(/\[hal\. (\d+)\]\n/);

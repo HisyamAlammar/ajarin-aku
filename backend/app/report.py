@@ -69,4 +69,7 @@ def build_report(topic: dict, state: SessionState) -> dict:
                      "explanation": topic["transfer"].get("explanation")},
         "reread": [_reread(c) for c in topic["concepts"] if state.status[c["id"]] != "understood"],
         "turns": state.turns,
+        "confidence": state.confidence,
+        "misconception": {"concept": mis_id, "belief": topic["misconception"]["belief"],
+                          "fixed": state.misconception_fixed, "reinforced": state.misconception_reinforced},
     }

@@ -127,3 +127,16 @@ export const COLOR_NAME = { teal: "Toska", coral: "Koral", yellow: "Kuning", min
 export const STATUS_TONE = {
   empty: "idle", mapping: "run", draft: "warn", failed: "bad", ready: "accent", practice: "warn", mastered: "ok",
 };
+
+export function useMedia(query) {
+  const [m, setM] = useState(() => matchMedia(query).matches);
+  useEffect(() => {
+    const mq = matchMedia(query);
+    const on = () => setM(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [query]);
+  return m;
+}
+
+export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;

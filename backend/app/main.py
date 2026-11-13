@@ -122,6 +122,8 @@ async def get_session(session_id: str):
         "history": [{"role": m.role, "text": m.text} for m in state.history],
         "project_id": state.project_id,
         "map_version": state.map_version,
+        "max_turns": settings.max_turns,
+        "confidence": state.confidence,
     }
 
 

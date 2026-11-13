@@ -182,9 +182,11 @@ def test_teach_a_chapter_then_history_and_progress():
     assert "Bobo" in start["opening"]
     full = client.get(f"/api/sessions/{sid}").json()
     assert full["state"]["chapter_id"] == cid and full["history"][0]["role"] == "bobo"
+    assert full["topic"]["belief"] in start["opening"] and full["max_turns"] >= 1 and full["confidence"] == 7
 
     out = client.post(f"/api/sessions/{sid}/turns", json={"text": "Limit kiri dihitung dari nilai yang lebih kecil, limit kanan dari nilai yang lebih besar, dan limit ada kalau keduanya sama."}).json()
     assert any(v == "understood" for v in out["state"]["status"].values())
+    assert out["bobo"].count("?") <= 2 and "kata kunci" not in str(out["verdicts"])  # one reaction, one question
 
     q = client.get(f"/api/sessions/{sid}/transfer-question").json()
     assert q["kind"] == "choice" and len(q["options"]) == 4 and "answer" not in q
@@ -192,6 +194,7 @@ def test_teach_a_chapter_then_history_and_progress():
     assert "explanation" in t
     rep = client.get(f"/api/sessions/{sid}/report").json()
     assert rep["chapter_id"] == cid and rep["map_version"] == 1
+    assert rep["misconception"]["belief"] == full["topic"]["belief"] and rep["confidence"] == 7
     assert rep["reread"] and all("hal." not in r for r in rep["reread"])  # pasted text has no page numbers
 
     history = client.get(f"/api/chapters/{cid}/sessions", headers=ME).json()
