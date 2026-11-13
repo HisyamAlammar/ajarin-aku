@@ -31,6 +31,7 @@ class SystemPart:
 class Message:
     role: Literal["user", "assistant"]
     text: str
+    pdf: bytes | None = None  # only Claude reads PDFs directly; other providers refuse such a message
 
 
 class Provider(Protocol):
@@ -47,13 +48,18 @@ def normalize_turns(messages: list[Message]) -> list[Message]:
     for m in messages:
         if not m.text.strip():
             continue
-        if out and out[-1].role == m.role:
+        if out and out[-1].role == m.role and not (m.pdf or out[-1].pdf):
             out[-1] = Message(m.role, f"{out[-1].text}\n\n{m.text}")
         else:
             out.append(m)
     if not out or out[0].role != "user":
         out.insert(0, Message("user", "(sesi dimulai)"))
     return out
+
+
+def refuse_pdf(label: str, messages: list[Message]) -> None:
+    if any(m.pdf for m in messages):
+        raise LLMError(f"{label} cannot read PDF files; use a Claude provider for scanned material")
 
 
 def joined_system(system: list[SystemPart]) -> str:

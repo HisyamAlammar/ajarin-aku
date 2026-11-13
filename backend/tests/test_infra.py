@@ -104,3 +104,36 @@ def test_production_lists_what_is_missing():
     ready = Settings(app_env="production", database_url="postgresql://x", store="postgres", redis_url="redis://r",
                      anthropic_api_key="k", agents=agents)
     assert ready.production_problems() == []
+
+
+@needs_db
+async def test_postgres_projects_chapters_versions_and_cascade(pg):
+    from app.models import Chapter, MapConcept, MapVersion, MaterialMap, Project, TransferQuestion
+
+    pool = await pg.pool()
+    await pool.execute("TRUNCATE projects CASCADE")
+    p = Project(id=uuid.uuid4().hex[:16], owner="owner-abcdefghijklmnop", title="Kalkulus I")
+    await pg.save_project(p)
+    ch = Chapter(id=uuid.uuid4().hex[:16], project_id=p.id, position=0, title="Limit")
+    await pg.save_chapter(ch)
+    await pg.set_material_text(ch.id, "[hal. 1]\nLimit fungsi ...")
+    mp = MaterialMap(title="Limit", concepts=[MapConcept(id="k1", label="Limit", short="Limit", criterion="c")],
+                     transfer=TransferQuestion(question="q", options=["a", "b"], answer=1))
+    await pg.add_map_version(MapVersion(chapter_id=ch.id, version=1, map=mp))
+    ch.title, ch.status, ch.map, ch.map_version = "Limit fungsi", "ready", mp, 1
+    await pg.save_chapter(ch)
+
+    assert [x.title for x in await pg.list_projects("owner-abcdefghijklmnop")] == ["Kalkulus I"]
+    assert (await pg.get_chapter(ch.id)).title == "Limit fungsi"
+    assert await pg.get_material_text(ch.id) == "[hal. 1]\nLimit fungsi ..."
+    versions = await pg.list_map_versions(ch.id)
+    assert versions[0].version == 1 and versions[0].map.transfer.answer == 1
+
+    state = orchestrator.new_state(orchestrator.get_topic("binary-search"), 4)
+    state.chapter_id, state.owner = ch.id, p.owner
+    await pg.create(state)
+    assert [s.id for s in await pg.list_sessions(ch.id)] == [state.id]
+
+    await pg.delete_project(p.id)  # chapters, versions and sessions go with it
+    assert await pg.get_chapter(ch.id) is None and await pg.list_map_versions(ch.id) == []
+    assert await pg.get(state.id) is None

@@ -7,6 +7,8 @@ Docs: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
 """
 from __future__ import annotations
 
+import base64
+
 import httpx
 
 from .base import LLMError, Message, SystemPart, T, normalize_turns, parse_json, strict_schema
@@ -39,12 +41,20 @@ class AnthropicProvider:
             blocks.append(block)
         return blocks
 
+    @staticmethod
+    def _content(m: Message):
+        if not m.pdf:
+            return m.text
+        doc = {"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
+                                              "data": base64.b64encode(m.pdf).decode()}}
+        return [doc, {"type": "text", "text": m.text}]
+
     def _body(self, system: list[SystemPart], messages: list[Message], max_tokens: int) -> dict:
         body = {
             "model": self.model,
             "max_tokens": max_tokens,
             "system": self._system(system),
-            "messages": [{"role": m.role, "content": m.text} for m in normalize_turns(messages)],
+            "messages": [{"role": m.role, "content": self._content(m)} for m in normalize_turns(messages)],
             "output_config": {},
         }
         if self._effort:

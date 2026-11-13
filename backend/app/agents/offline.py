@@ -44,8 +44,22 @@ def _find(text: str) -> dict[str, tuple[str, str]]:
     return found
 
 
+def _find_by_keywords(topic: dict, text: str) -> dict[str, tuple[str, str]]:
+    """Any other topic: count the concept's keywords from the approved map. Crude on purpose; offline mode only."""
+    t = text.lower()
+    found: dict[str, tuple[str, str]] = {}
+    for c in topic["concepts"]:
+        words = [k.lower() for k in c.get("keywords", []) if k.strip()]
+        hits = sum(1 for k in words if k in t)
+        if hits >= 2 or (words and hits == len(words)):
+            found[c["id"]] = ("correct", f"Menyebut {hits} kata kunci konsep ini.")
+        elif hits == 1:
+            found[c["id"]] = ("partial", "Menyebut satu kata kunci konsep ini.")
+    return found
+
+
 def evaluate(topic: dict, state: SessionState, student_text: str) -> EvaluationResult:
-    found = _find(student_text) if topic["id"] == "binary-search" else {}
+    found = _find(student_text) if topic["id"] == "binary-search" else _find_by_keywords(topic, student_text)
     quote = student_text if len(student_text) <= 140 else student_text[:137] + "..."
     verdicts = []
     for c in topic["concepts"]:
@@ -91,21 +105,28 @@ def reply(topic: dict, before: dict[str, str], state: SessionState, result: Eval
         parts.append("Nah kan, berarti aman dipakai di array acak kayak [9, 2, 14, 5]. Oke, aku catat: nggak perlu urut!")
     if any(v.verdict == "incorrect" and v.concept_id == "logn" for v in result.verdicts):
         parts.append("Hmm, O(n)? Berarti sama aja kayak ngecek satu-satu dong... terus apa bedanya?")
+    demo = topic["id"] == "binary-search"
+    labels = {c["id"]: c["label"] for c in topic["concepts"]}
     for cid, st in state.status.items():
         if st == "understood" and before.get(cid) != "understood":
-            parts.append(_BELIEF.get(cid, "Oke, aku mulai paham bagian itu."))
-        elif st == "partial" and before.get(cid) != "partial" and cid in _PARTIAL:
-            parts.append(_PARTIAL[cid])
+            parts.append(_BELIEF[cid] if demo and cid in _BELIEF else f"Oke, soal {labels[cid].lower()} aku mulai nangkep.")
+        elif st == "partial" and before.get(cid) != "partial":
+            if demo and cid in _PARTIAL:
+                parts.append(_PARTIAL[cid])
+            elif not demo:
+                parts.append(f"{labels[cid]}... aku nangkep sedikit, tapi belum lengkap.")
     if all(v.verdict == "not_addressed" for v in result.verdicts):
-        parts.append("Hmm, aku belum nangkep hubungannya sama binary search. Bisa jelasin pakai contoh angka?")
+        parts.append(f"Hmm, aku belum nangkep hubungannya sama {topic['title'].lower()}. Bisa jelasin pakai contoh?")
 
     mis_id = topic["misconception"]["concept"]
     question = None
     if state.status.get(mis_id) == "misconception" and result.misconception != "reinforced" and state.turns >= 1:
         question = topic["misconception"]["probe"]
     if question is None:
-        nxt = next((cid for cid in ("mid", "halve", "stop", "logn") if state.status.get(cid) != "understood"), None)
-        question = _ASK.get(nxt) if nxt else None
+        order = ("mid", "halve", "stop", "logn") if demo else [c["id"] for c in topic["concepts"]]
+        nxt = next((cid for cid in order if state.status.get(cid) != "understood"), None)
+        if nxt:
+            question = _ASK.get(nxt) if demo else f"Terus, {labels[nxt].lower()} itu gimana? Jelasin pakai contoh dong."
     if question is None and state.status.get(mis_id) != "understood":
         question = topic["misconception"]["probe"]
     parts.append(question or "Kayaknya aku udah paham semuanya! Sekarang giliran kamu buktiin tanpa bantuan siapa pun.")

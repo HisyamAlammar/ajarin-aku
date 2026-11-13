@@ -31,6 +31,134 @@ class EvaluationResult(BaseModel):
     )
 
 
+# ---------- Material map: what the Extractor proposes and the student checks before teaching ----------
+class Source(BaseModel):
+    page: int = Field(description="Page number from the [hal. N] marker where the quote appears; 0 for pasted text.")
+    quote: str = Field(description="Words copied exactly from the material, at most 25 words.")
+
+
+class ExtractedConcept(BaseModel):
+    label: str = Field(description="Concept name in Indonesian, at most 6 words.")
+    short: str = Field(description="1 to 3 word chip label in Indonesian.")
+    explanation: str = Field(description="One or two sentences in Indonesian: what the concept means, based on the material.")
+    criterion: str = Field(description="In Indonesian: what a student must explain for the concept to count as understood.")
+    keywords: list[str] = Field(description="3 to 6 lowercase words or short phrases that appear in the material for this concept.")
+    sources: list[Source] = Field(description="1 or 2 exact quotes from the material that support this concept.")
+
+
+class ExtractedMisconception(BaseModel):
+    concept_index: int = Field(description="0-based index into concepts.")
+    belief: str = Field(description="The wrong belief in Indonesian, as a student would say it.")
+    why_common: str = Field(description="One sentence in Indonesian on why students often believe this.")
+    probe: str = Field(description="A casual Indonesian question the confused peer would ask that exposes the belief.")
+
+
+class ExtractedTransfer(BaseModel):
+    question: str = Field(description="An application question in Indonesian, answerable from the material, not a recall question.")
+    options: list[str] = Field(description="Exactly 4 answer options in Indonesian.")
+    answer: int = Field(description="0-based index of the correct option.")
+    explanation: str = Field(description="Why the correct option is right, in Indonesian, 1 to 3 sentences.")
+
+
+class ExtractedMap(BaseModel):
+    title: str = Field(description="Short chapter title in Indonesian.")
+    summary: str = Field(description="Two sentences in Indonesian summarising the material.")
+    concepts: list[ExtractedConcept] = Field(description="4 to 8 core concepts a student must be able to explain, in teaching order.")
+    misconceptions: list[ExtractedMisconception] = Field(description="2 or 3 common misconceptions about these concepts.")
+    transfer: ExtractedTransfer
+
+
+class MapSource(Source):
+    verified: bool = False  # True when the quote was found word for word in the uploaded material
+
+
+class MapConcept(BaseModel):
+    id: str
+    label: str = Field(min_length=1, max_length=120)
+    short: str = Field(min_length=1, max_length=40)
+    explanation: str = ""
+    criterion: str = Field(min_length=1, max_length=600)
+    keywords: list[str] = Field(default_factory=list)
+    sources: list[MapSource] = Field(default_factory=list)
+
+
+class MapMisconception(BaseModel):
+    concept_id: str
+    belief: str = Field(min_length=1, max_length=400)
+    why_common: str = ""
+    probe: str = Field(min_length=1, max_length=400)
+
+
+class TransferQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    options: list[str] = Field(min_length=2, max_length=6)
+    answer: int = Field(ge=0)
+    explanation: str = ""
+
+
+class MaterialMap(BaseModel):
+    title: str
+    summary: str = ""
+    concepts: list[MapConcept] = Field(min_length=1, max_length=12)
+    misconceptions: list[MapMisconception] = Field(default_factory=list)
+    chosen_misconception: int = 0
+    transfer: TransferQuestion
+    generated_by: str = ""  # provider label, or "offline" for the rule-based map
+    warnings: list[str] = Field(default_factory=list)
+
+
+# ---------- Projects (a course) and chapters (one material each) ----------
+ChapterStatus = Literal["empty", "mapping", "draft", "ready", "failed"]
+
+
+class MaterialInfo(BaseModel):
+    kind: Literal["pdf", "text"]
+    name: str
+    pages: int
+    chars: int
+    scanned: bool = False  # PDF without a text layer: the map comes from the page images
+    uploaded_at: datetime = Field(default_factory=now)
+
+
+class Step(BaseModel):
+    key: str
+    label: str
+    state: Literal["waiting", "running", "done", "failed", "skipped"] = "waiting"
+    detail: str = ""
+
+
+class Chapter(BaseModel):
+    id: str
+    project_id: str
+    position: int
+    title: str
+    status: ChapterStatus = "empty"
+    material: MaterialInfo | None = None
+    map: MaterialMap | None = None  # the draft being checked, or the approved map
+    map_version: int = 0  # number of approved versions
+    steps: list[Step] = Field(default_factory=list)
+    error: str | None = None
+    created_at: datetime = Field(default_factory=now)
+    updated_at: datetime = Field(default_factory=now)
+
+
+class Project(BaseModel):
+    id: str
+    owner: str
+    title: str
+    course: str = ""
+    color: str = "teal"
+    created_at: datetime = Field(default_factory=now)
+    updated_at: datetime = Field(default_factory=now)
+
+
+class MapVersion(BaseModel):
+    chapter_id: str
+    version: int
+    map: MaterialMap
+    approved_at: datetime = Field(default_factory=now)
+
+
 # ---------- Session state (versioned in the store) ----------
 class Message(BaseModel):
     role: Literal["bobo", "student"]
@@ -41,6 +169,11 @@ class Message(BaseModel):
 class SessionState(BaseModel):
     id: str
     topic_id: str
+    topic: dict | None = None  # snapshot of the approved map for chapter sessions; demo topics load from files
+    owner: str = ""
+    project_id: str | None = None
+    chapter_id: str | None = None
+    map_version: int | None = None
     confidence: int = Field(ge=1, le=7)
     phase: Phase = "teaching"
     status: dict[str, Status]
@@ -74,6 +207,7 @@ class TransferIn(BaseModel):
 class PublicState(BaseModel):
     id: str
     topic_id: str
+    chapter_id: str | None = None
     phase: Phase
     status: dict[str, Status]
     turns: int
@@ -93,6 +227,7 @@ def public(state: SessionState) -> PublicState:
     return PublicState(
         id=state.id,
         topic_id=state.topic_id,
+        chapter_id=state.chapter_id,
         phase=state.phase,
         status=state.status,
         turns=state.turns,
