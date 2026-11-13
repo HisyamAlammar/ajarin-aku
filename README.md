@@ -8,7 +8,7 @@ Tim Solo Belum Tidur · STACK 2026 by GDGoC ITB · Case 1: Smarter Campus and Le
 
 | Branch | Isinya | Tayang di |
 | --- | --- | --- |
-| `main` | Versi yang boleh dilihat orang: landing page, halaman "segera hadir", Bobo Lab | `https://PROJECT_ID.web.app` |
+| `main` | Versi yang boleh dilihat orang: landing page, halaman "segera hadir", Bobo Lab | Vercel (landing); web app di VPS setelah siap |
 | `dev` | Tempat tim mengembangkan aplikasi lengkap | Preview channel `dev` (link tetap, diperbarui tiap push) |
 | `feat/...` | Satu fitur, dibuat dari `dev` | Preview sementara, link muncul di pull request |
 
@@ -18,31 +18,30 @@ Fitur yang belum jadi tidak disembunyikan diam-diam. Tombolnya mengarah ke `land
 
 ## Apa yang ada di mana
 
-Laptop hanya menyimpan kode sumber (kurang dari 1 MB). Semua yang berat dan semua data ada di cloud.
+Laptop hanya menyimpan kode sumber. Lingkungan kerja ada di Codespaces, dan aplikasi berjalan di VPS.
 
 | Bagian | Tempat | Biaya |
 | --- | --- | --- |
 | Kode sumber | GitHub (repo privat) | Gratis |
-| Lingkungan kerja: Python, Node, `node_modules`, server dev | GitHub Codespaces (VS Code di browser) | Kuota gratis bulanan akun pribadi GitHub |
-| Database sesi, state Bobo, log giliran | Cloud Firestore, region Jakarta (`asia-southeast2`) | Kuota gratis harian |
+| Lingkungan kerja: Python, Node, Docker, server dev | GitHub Codespaces (VS Code di browser) | Kuota gratis bulanan akun pribadi GitHub |
+| Web app, API, PostgreSQL, Redis | Satu VPS dengan Docker Compose ([panduan](deploy/README.md)) | Sewa VPS bulanan |
 | Evaluator dan Ekstraktor | Claude API (`claude-sonnet-5-5`) | Bayar per token; pakai prompt caching |
 | Bobo | Model lokal (Qwen/Gemma lewat Ollama) di laptop tim, cadangan Claude (`claude-haiku-5-5`) | Model lokal gratis |
-| Backend produksi | Cloud Run, Jakarta | Free tier, tapi project wajib terhubung ke akun billing |
-| Landing page (sekarang) dan frontend produksi (nanti) | Firebase Hosting (`https://PROJECT_ID.web.app`) | Gratis |
-| Deploy | GitHub Actions (otomatis) atau Google Cloud Shell (manual) | Gratis |
+| Landing page | Vercel atau Firebase Hosting (statis, folder `landing/`) | Gratis |
 
 Jangan menjalankan `npm install` atau membuat virtualenv di laptop. Semua itu dikerjakan di Codespaces.
 
 ## Arsitektur
 
 ```
-Browser ──> Firebase Hosting (React + Vite, Bobo 3D dengan three.js)
-              │  /api/**
-              ▼
-            Cloud Run: FastAPI
-              ├─ Orchestrator ── Bobo (model lokal, cadangan Claude) ┐ berjalan paralel
-              │                └─ Evaluator (Claude)                  ┘ dengan structured output
-              └─ Firestore: sessions/{id} (state berversi) + sessions/{id}/turns/{n}
+Browser ──HTTPS──> Caddy di VPS (web app React + Vite, Bobo 3D dengan three.js)
+                     │  /api/*
+                     ▼
+                   FastAPI
+                     ├─ Orchestrator ── Bobo (model lokal di laptop, cadangan Claude) ┐ berjalan paralel
+                     │                └─ Evaluator (Claude)                            ┘ dengan structured output
+                     ├─ PostgreSQL: sessions (state berversi) + turns (log tiap giliran, provider, token)
+                     └─ Redis: rate limit per IP (nanti juga antrean ekstraksi PDF)
 ```
 
 Aturan penting di `backend/app/orchestrator.py`:
@@ -57,10 +56,8 @@ Aturan penting di `backend/app/orchestrator.py`:
 ### 1. Repo GitHub
 Kode ada di repo privat `HisyamAlammar/ajarin-aku`. Pemilik repo mengundang anggota tim lewat *Settings → Collaborators → Add people*. Setelah menerima undangan, kerjakan semuanya di Codespace (langkah 5), bukan di laptop.
 
-### 2. Buat project Firebase dan Firestore
-1. Buka console.firebase.google.com → *Add project* → beri nama, misalnya `ajarin-aku`. Catat **Project ID**-nya.
-2. Menu *Build → Firestore Database → Create database* → mode **production** → lokasi **asia-southeast2 (Jakarta)**.
-3. Untuk Cloud Run nanti: *Upgrade* ke paket **Blaze** (hubungkan akun billing), lalu buat budget alert kecil, misalnya Rp50.000, di console.cloud.google.com → *Billing → Budgets & alerts*.
+### 2. Database (boleh menyusul)
+Tanpa database, data disimpan di memori dan hilang saat server restart; cukup untuk mengerjakan UI. Untuk PostgreSQL dan Redis sungguhan, jalankan `bash scripts/dev-services.sh` di Codespace (Docker sudah terpasang di sana).
 
 ### 3. Model AI (boleh menyusul)
 Semua kunci boleh diisi belakangan; tanpa kunci aplikasi jalan dalam mode offline. Cara memilih model ada di bagian [Model AI](#model-ai). Jangan pernah menaruh API key di kode atau di chat.
@@ -72,15 +69,15 @@ Di repo GitHub: *Settings → Secrets and variables → Codespaces → New repos
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Kunci **dev** Claude berlimit kecil (bukan kunci produksi) |
 | `LOCAL_BASE_URL` | Alamat Ollama di laptop lewat Tailscale, kalau ada |
-| `GOOGLE_CLOUD_PROJECT` | Project ID dari langkah 2 |
-| `GCP_SA_KEY` | Isi file JSON service account (lihat di bawah) |
 
-Membuat `GCP_SA_KEY`: console.cloud.google.com → *IAM & Admin → Service Accounts → Create* → nama `codespaces-dev` → peran **Cloud Datastore User** → *Keys → Add key → JSON*. Tempel seluruh isi file JSON sebagai secret, lalu **hapus file JSON itu dari laptop**. Key ini hanya untuk development; Cloud Run tidak memakainya.
+Semua secret boleh kosong.
 
 ### 5. Buka Codespace
 Di repo, pilih branch `dev`, lalu *Code → Codespaces → Create codespace on dev*. Tunggu instalasi otomatis selesai (beberapa menit pertama kali). Lalu di terminal Codespace:
 
 ```bash
+bash scripts/dev-services.sh   # opsional: PostgreSQL + Redis di Docker
+source ~/.ajarin-aku-env
 bash scripts/dev.sh
 ```
 
@@ -113,7 +110,9 @@ Setiap giliran menyimpan provider yang dipakai dan jumlah token (`usage`) di log
 
 ```bash
 cd backend
-python -m pytest -q          # 22 tes, tanpa internet dan tanpa API key
+python -m pytest -q          # tanpa internet dan tanpa API key
+# tes PostgreSQL dan Redis ikut jalan kalau ini diisi (CI selalu menjalankannya):
+TEST_DATABASE_URL=postgresql://ajarin:ajarin-dev@127.0.0.1:5432/ajarin TEST_REDIS_URL=redis://127.0.0.1:6379/15 python -m pytest -q
 python -m evals.run_evals    # kasus "apakah Bobo bocor?" dengan provider dari .env
 ```
 
@@ -146,15 +145,16 @@ Repo privat akan meminta login GitHub saat `git clone`; pakai personal access to
 
 Sebelum `FIREBASE_PROJECT_ID` diisi, workflow deploy dilewati tanpa error. Link pratinjau `dev` bisa dilihat di Firebase console → *Hosting* → bagian *Preview channels*, atau di log workflow.
 
-### Aplikasi lengkap (nanti, dari branch `dev`)
+### Aplikasi lengkap di VPS
+Web app, API, PostgreSQL, dan Redis berjalan di satu VPS dengan Docker Compose. Panduan langkah demi langkah (mengamankan server, Docker, Tailscale, `.env`, HTTPS, backup) ada di [deploy/README.md](deploy/README.md). Setelah setup, setiap update cukup:
 
 ```bash
-PROJECT_ID=ajarin-aku-12345 GEMINI_API_KEY=isi-key bash scripts/deploy.sh
+bash scripts/deploy-vps.sh
 ```
 
-Skrip ini mengaktifkan layanan yang dibutuhkan, menyiapkan Firestore, menyimpan API key di Secret Manager, membangun backend di Cloud Build lalu menjalankannya di Cloud Run, dan memasang aturan Firestore. Selama Firebase Hosting masih menayangkan landing page, web app React belum ikut di-deploy. Saat aplikasi siap dipakai user, ubah `hosting.public` di `firebase.json` kembali ke `frontend/dist` dan tambahkan rewrite `/api/**` ke service `ajarin-aku-api`.
+CI membangun dan menyalakan stack yang sama di setiap push, lalu mengecek `/api/health` lewat Caddy, jadi kesalahan Docker ketahuan sebelum sampai ke VPS.
 
-Ganti `GANTI-DENGAN-PROJECT-ID` di `.firebaserc` dengan Project ID kalian.
+`scripts/deploy.sh` (Cloud Run + Firestore) adalah setup Google Cloud yang lama dan tidak dipakai lagi.
 
 ## Struktur folder
 
@@ -164,7 +164,7 @@ landing/
   segera.html          halaman "segera hadir" + papan proyek (#unggah, #dosen, #streak)
   bobo-lab.html        17 ekspresi Bobo
 .github/workflows/
-  ci.yml               tes backend (mode offline) + build frontend
+  ci.yml               tes backend (PostgreSQL + Redis), build frontend, stack Docker
   deploy-landing.yml   main → situs utama, dev → preview "dev", PR → preview sementara
 backend/
   app/
@@ -173,17 +173,24 @@ backend/
     agents/bobo.py     prompt Bobo (tanpa materi)
     agents/evaluator.py  rubrik + structured output
     agents/offline.py  mode offline berbasis aturan
-    store.py           Firestore / memory, dengan versi
+    llm/               provider AI: Claude, model lokal, OpenAI-compatible, Gemini, fallback
+    store.py           PostgreSQL / memory, dengan versi
+    db/migrations/     skema PostgreSQL (file SQL, dijalankan otomatis saat start)
+    ratelimit.py       batas permintaan per IP di Redis
     report.py          rapor kalibrasi
     topics/binary_search.json  konsep, kriteria, miskonsepsi, soal transfer
   evals/               kasus uji "apakah Bobo bocor"
   tests/               tes API
-  Dockerfile           dipakai Cloud Build untuk Cloud Run
+  Dockerfile           image API
 frontend/
   src/App.jsx          lima langkah: topik, keyakinan, mengajar, uji mandiri, rapor
   src/bobo/scene.js    Bobo 3D (three.js)
+docker-compose.yml     stack VPS: Caddy, API, PostgreSQL, Redis
+deploy/                Caddyfile, image web, panduan VPS
 scripts/dev.sh         jalankan API + web di Codespace
-scripts/deploy.sh      deploy backend ke Cloud Run + aturan Firestore
+scripts/dev-services.sh  PostgreSQL + Redis di Docker untuk development
+scripts/deploy-vps.sh  update aplikasi di VPS
+scripts/backup-db.sh   backup PostgreSQL harian
 scripts/deploy-landing.sh  deploy landing/ ke Firebase Hosting
 docs/AI_USAGE.md       catatan penggunaan AI (wajib menurut handbook)
 ```
@@ -194,6 +201,7 @@ Catatan untuk `landing/`: tiap halaman berdiri sendiri (HTML, CSS, dan JavaScrip
 Salin `backend/app/topics/binary_search.json`, ubah `id`, konsep, kriteria, miskonsepsi, materi, dan soal transfer. Materi harus buatan tim atau berlisensi terbuka, dan sumbernya ditulis di `material_source`.
 
 ## Keamanan
-- Jangan commit `.env`, file JSON service account, atau API key. Semuanya sudah ada di `.gitignore`.
-- Web app tidak mengakses Firestore secara langsung; `firestore.rules` menolak semua akses dari browser.
-- Transkrip hanya disimpan di Firestore project kalian.
+- Jangan commit `.env` atau API key. `.env` sudah ada di `.gitignore`.
+- Di VPS hanya port 22, 80, dan 443 yang terbuka. PostgreSQL, Redis, dan API hanya bisa dicapai dari jaringan Docker; Ollama di laptop hanya lewat Tailscale.
+- Rate limit per IP (`RATE_TURNS_PER_MINUTE`, `RATE_SESSIONS_PER_HOUR`) menjaga anggaran AI.
+- Transkrip disimpan di PostgreSQL milik kalian dan ikut backup harian.

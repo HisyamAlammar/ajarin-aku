@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import llm, orchestrator
+from . import llm, orchestrator, ratelimit
 from .config import settings
 from .models import CreateSessionIn, TransferIn, TurnIn, TurnOut, public
 from .report import build_report
@@ -14,8 +15,25 @@ from .store import Conflict, make_store
 from .topics import all_topics, get_topic
 
 logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("ajarin")
 
-app = FastAPI(title="Ajarin Aku API", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if settings.production:
+        problems = settings.production_problems()
+        if problems:
+            raise RuntimeError("APP_ENV=production but: " + "; ".join(problems))
+        llm.configure(settings)  # raises if a configured provider has no key
+        if not await store.ping():
+            raise RuntimeError("cannot reach the database at DATABASE_URL")
+    log.info("store=%s agents=%s", settings.store, llm.describe())
+    yield
+    await store.close()
+    await ratelimit.close()
+
+
+app = FastAPI(title="Ajarin Aku API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
@@ -31,10 +49,14 @@ def _not_found(session_id: str) -> HTTPException:
 
 @app.get("/api/health")
 async def health():
+    db_ok = await store.ping()
+    redis_ok = await ratelimit.ping()
     return {
-        "ok": True,
+        "ok": db_ok and redis_ok is not False,
         "offline": llm.is_offline("evaluator"),
         "store": settings.store,
+        "db": db_ok,
+        "redis": redis_ok,
         "agents": llm.describe(),
     }
 
@@ -53,7 +75,7 @@ async def topics():
     ]
 
 
-@app.post("/api/sessions")
+@app.post("/api/sessions", dependencies=[Depends(ratelimit.limit_sessions)])
 async def create_session(body: CreateSessionIn):
     try:
         state = await orchestrator.start(store, body.topic_id, body.confidence)
@@ -62,7 +84,7 @@ async def create_session(body: CreateSessionIn):
     return {"state": public(state), "opening": state.history[0].text, "offline": llm.is_offline("evaluator")}
 
 
-@app.post("/api/sessions/{session_id}/turns", response_model=TurnOut)
+@app.post("/api/sessions/{session_id}/turns", response_model=TurnOut, dependencies=[Depends(ratelimit.limit_turns)])
 async def turn(session_id: str, body: TurnIn):
     try:
         return await orchestrator.run_turn(store, session_id, body.text.strip())

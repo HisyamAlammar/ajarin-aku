@@ -19,3 +19,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .firebase/
+
+# database dumps on the VPS
+backups/
