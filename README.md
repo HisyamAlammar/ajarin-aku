@@ -232,4 +232,5 @@ Salin `backend/app/topics/binary_search.json`, ubah `id`, konsep, kriteria, misk
 - Jangan commit `.env` atau API key. `.env` sudah ada di `.gitignore`.
 - Di VPS hanya port 22, 80, dan 443 yang terbuka. PostgreSQL, Redis, dan API hanya bisa dicapai dari jaringan Docker; Ollama di laptop hanya lewat Tailscale.
 - Rate limit per IP (`RATE_TURNS_PER_MINUTE`, `RATE_SESSIONS_PER_HOUR`) menjaga anggaran AI.
+- Caddy mengirim Content-Security-Policy ketat: skrip hanya dari domain sendiri, tanpa skrip inline. Font disajikan dari domain sendiri.
 - Transkrip disimpan di PostgreSQL milik kalian dan ikut backup harian.
