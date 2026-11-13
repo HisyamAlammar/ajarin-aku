@@ -94,6 +94,7 @@ export const api = {
   },
   remap: (id) => request(`/chapters/${id}/remap`, { method: "POST", human: "remap" }),
   material: (id) => request(`/chapters/${id}/material`),
+  materialFile: (id) => request(`/chapters/${id}/material/file`),
   saveMap: (id, map) => request(`/chapters/${id}/map`, { method: "PUT", json: { map } }),
   approveMap: (id, map) => request(`/chapters/${id}/map/approve`, { method: "POST", json: { map } }),
   mapVersion: (id, v) => request(`/chapters/${id}/map/versions/${v}`),

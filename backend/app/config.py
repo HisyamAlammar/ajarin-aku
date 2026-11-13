@@ -77,6 +77,14 @@ class Settings:
     gcp_project: str = field(default_factory=lambda: _env("GOOGLE_CLOUD_PROJECT"))
     firestore_database: str = field(default_factory=lambda: _env("FIRESTORE_DATABASE", "(default)"))
 
+    # ---- Original PDFs in Cloudflare R2 (optional). Empty = only the extracted text is kept. ----
+    r2_account_id: str = field(default_factory=lambda: _env("R2_ACCOUNT_ID"))
+    r2_bucket: str = field(default_factory=lambda: _env("R2_BUCKET"))
+    r2_access_key_id: str = field(default_factory=lambda: _env("R2_ACCESS_KEY_ID"))
+    r2_secret_access_key: str = field(default_factory=lambda: _env("R2_SECRET_ACCESS_KEY"))
+    # Another S3-compatible endpoint instead of R2 (e.g. MinIO in development); empty = R2 from the account id.
+    r2_endpoint: str = field(default_factory=lambda: _env("R2_ENDPOINT"))
+
     # ---- Redis: rate limits now, job queue for PDF extraction later. Empty = no rate limit. ----
     redis_url: str = field(default_factory=lambda: _env("REDIS_URL"))
     rate_turns_per_minute: int = field(default_factory=lambda: int(_env("RATE_TURNS_PER_MINUTE", "20") or 0))
@@ -122,6 +130,10 @@ class Settings:
             problems.append("TURNSTILE_SECRET_KEY is a Cloudflare test key, which lets every bot through")
         if bool(self.turnstile_secret) != bool(self.turnstile_site_key):
             problems.append("set both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, or neither")
+        r2 = (self.r2_bucket, self.r2_access_key_id, self.r2_secret_access_key, self.r2_account_id or self.r2_endpoint)
+        if any(r2) and not all(r2):
+            problems.append("R2 is half configured: set R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID and "
+                            "R2_SECRET_ACCESS_KEY, or none of them")
         return problems
 
 

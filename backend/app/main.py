@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import llm, orchestrator, ratelimit, turnstile
+from . import files, llm, orchestrator, ratelimit, turnstile
 from .api_projects import router as projects_router
 from .config import settings
 from .deps import store
@@ -65,6 +65,7 @@ async def health():
         "db": db_ok,
         "redis": redis_ok,
         "turnstile": turnstile.enabled(),
+        "files": files.enabled(),
         "agents": llm.describe(),
     }
 

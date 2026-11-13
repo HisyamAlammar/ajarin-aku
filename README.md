@@ -235,3 +235,4 @@ Salin `backend/app/topics/binary_search.json`, ubah `id`, konsep, kriteria, misk
 - Cloudflare (DDoS, WAF, rate limit di tepi) dan Turnstile (anti-bot sebelum aksi mahal): [deploy/CLOUDFLARE.md](deploy/CLOUDFLARE.md).
 - Caddy mengirim Content-Security-Policy ketat: skrip hanya dari domain sendiri dan Turnstile, tanpa skrip inline. Font disajikan dari domain sendiri.
 - Transkrip disimpan di PostgreSQL milik kalian dan ikut backup harian.
+- PDF asli (opsional) disimpan di bucket R2 privat; hanya pemilik bab yang mendapat tautan, berlaku 5 menit.

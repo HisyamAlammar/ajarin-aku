@@ -83,7 +83,23 @@ Untuk pengembangan dan uji otomatis pakai kunci uji Cloudflare (berlaku di `loca
 
 Yang terjadi kalau gagal: token kosong atau ditolak → API menjawab 403 dan web app meminta pemeriksaan ulang sekali; Cloudflare tidak bisa dihubungi → 503 "coba lagi sebentar lagi" (API tidak memberi jalan gratis). Token hanya berlaku sekali dan 5 menit; API juga mencatat token yang sudah dipakai di Redis.
 
-## 7. Cek setelah selesai
+## 7. R2: simpan PDF asli (opsional)
+Tanpa R2, aplikasi hanya menyimpan teks hasil ekstraksi. Dengan R2, PDF asli disimpan di bucket privat dan tombol **Buka PDF asli** muncul di halaman bab. Tautannya dibuat API setelah memastikan bab itu milik si pengguna dan hanya berlaku 5 menit. File ikut terhapus saat materi diganti, atau saat bab/proyeknya dihapus.
+
+1. **R2 → Create bucket**, nama misalnya `ajarin-materi`, lokasi *Automatic* atau Asia-Pasifik. Biarkan privat: jangan nyalakan *Public Development URL* (r2.dev) dan jangan pasang custom domain.
+2. **R2 → Manage API tokens → Create API token**: izin **Object Read & Write**, hanya untuk bucket `ajarin-materi`. Salin *Access Key ID* dan *Secret Access Key* (hanya tampil sekali). Account ID ada di halaman R2.
+3. Isi di `.env` VPS:
+   ```
+   R2_ACCOUNT_ID=<account id>
+   R2_BUCKET=ajarin-materi
+   R2_ACCESS_KEY_ID=...
+   R2_SECRET_ACCESS_KEY=...
+   ```
+4. Deploy ulang. `/api/health` harus menunjukkan `"files": true`. Dengan `APP_ENV=production`, API menolak start kalau keempatnya hanya terisi sebagian.
+
+CORS tidak perlu: browser hanya membuka tautan di tab baru. Gratis sampai 10 GB-bulan dan 1 juta operasi tulis per bulan; egress gratis. Kalau unggahan PDF ke R2 gagal, pemetaan tetap jalan (petanya hanya butuh teks) dan peringatan masuk log API.
+
+## 8. Cek setelah selesai
 - `curl -sI https://app.domainmu.id` menampilkan `server: cloudflare` dan header `content-security-policy`.
 - `curl -m 5 http://<IP-VPS>` gagal (port tertutup).
 - Mulai satu sesi di web app; di **Security → Analytics** permintaan itu tercatat lewat Cloudflare.
@@ -95,4 +111,4 @@ Yang terjadi kalau gagal: token kosong atau ditolak → API menjawab 403 dan web
 - Rate limiting per metode HTTP, per User-Agent, atau berdasarkan kode respons (misalnya OTP gagal berulang): **Business**.
 - Ekspresi regex di aturan WAF: **Business**.
 
-Sumber: dokumentasi Cloudflare tentang [DDoS](https://developers.cloudflare.com/ddos-protection/), [Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/), [melindungi origin](https://developers.cloudflare.com/fundamentals/security/protect-your-origin-server/), [custom rules](https://developers.cloudflare.com/waf/custom-rules/), [rate limiting rules](https://developers.cloudflare.com/waf/rate-limiting-rules/), [Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/), [JavaScript detections](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/), [Under Attack](https://developers.cloudflare.com/fundamentals/reference/under-attack-mode/), [IP pengunjung](https://developers.cloudflare.com/support/troubleshooting/restoring-visitor-ips/restoring-original-visitor-ips/), [validasi Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/), [kunci uji Turnstile](https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
+Sumber: dokumentasi Cloudflare tentang [DDoS](https://developers.cloudflare.com/ddos-protection/), [Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/), [melindungi origin](https://developers.cloudflare.com/fundamentals/security/protect-your-origin-server/), [custom rules](https://developers.cloudflare.com/waf/custom-rules/), [rate limiting rules](https://developers.cloudflare.com/waf/rate-limiting-rules/), [Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/), [JavaScript detections](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/), [Under Attack](https://developers.cloudflare.com/fundamentals/reference/under-attack-mode/), [IP pengunjung](https://developers.cloudflare.com/support/troubleshooting/restoring-visitor-ips/restoring-original-visitor-ips/), [validasi Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/), [kunci uji Turnstile](https://developers.cloudflare.com/turnstile/troubleshooting/testing/), [R2 dengan boto3](https://developers.cloudflare.com/r2/examples/aws/boto3/), [presigned URL R2](https://developers.cloudflare.com/r2/api/s3/presigned-urls/), [token R2](https://developers.cloudflare.com/r2/api/tokens/), [harga R2](https://developers.cloudflare.com/r2/pricing/).

@@ -168,6 +168,18 @@ function MaterialTab({ v, reload, set, confirm }) {
     try { set(await api.remap(ch.id)); } catch (e) { toast(e.message, "bad"); } finally { setBusy(false); }
   }
 
+  async function openOriginal() {
+    // Open the tab during the click (popup blockers allow that), then point it at the short-lived link.
+    const tab = window.open("", "_blank");
+    try {
+      const { url } = await api.materialFile(ch.id);
+      if (tab) { tab.opener = null; tab.location.href = url; } else window.location.href = url;
+    } catch (e) {
+      tab?.close();
+      toast(e.message, "bad");
+    }
+  }
+
   if (ch.status === "mapping") return <MappingLive v={v} />;
 
   const showUpload = !ch.material || ch.status === "failed" || replace;
@@ -189,6 +201,7 @@ function MaterialTab({ v, reload, set, confirm }) {
             </div>
           </div>
           <div className="mi-act">
+            {ch.material.file && <Btn kind="silver" size="sm" icon="file" onClick={openOriginal}>Buka PDF asli</Btn>}
             {v.has_text && <Btn kind="silver" size="sm" icon="eye" onClick={() => setViewing(true)}>Lihat teks yang terbaca</Btn>}
             {v.has_text && <Btn kind="silver" size="sm" icon="refresh" busy={busy} onClick={remap}>Petakan ulang</Btn>}
             {ch.status !== "failed" && <Btn kind="ghost" size="sm" icon="upload" onClick={() => setReplace(true)}>Ganti materi</Btn>}

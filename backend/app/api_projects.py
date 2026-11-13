@@ -11,13 +11,16 @@ import re
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from . import extract, orchestrator, ratelimit, turnstile
+import logging
+
+from . import extract, files, orchestrator, ratelimit, turnstile
 from .deps import owner, store
 from .models import Chapter, MapVersion, MaterialMap, Project, now, public
 from .projects import (MASTERED, chapter_card, learning, new_id, next_step, review_topic, session_summary, stats,
                        topic_from_map, validate_map)
 
 router = APIRouter(prefix="/api")
+log = logging.getLogger("ajarin.projects")
 
 COLORS = ("teal", "coral", "yellow", "mint", "violet", "sky")
 MAX_CHAPTERS = 40
@@ -130,8 +133,26 @@ async def _checked(ch: Chapter, mp: MaterialMap) -> MaterialMap:
     return mp
 
 
-async def _start_mapping(ch: Chapter, project: Project, material: extract.Material, tasks: BackgroundTasks) -> None:
+async def _store_original(ch: Chapter, material: extract.Material, data: bytes) -> str | None:
+    """Keep the uploaded PDF in R2 when it is configured. A storage failure never blocks the upload:
+    the map only needs the text, so the student just won't get the "open original" button."""
+    if not files.enabled() or material.kind != "pdf":
+        return None
+    key = files.new_key(ch.id)
+    try:
+        await files.put_pdf(key, data)
+    except Exception as e:
+        log.warning("could not store the original PDF of chapter %s (%s)", ch.id, e)
+        return None
+    return key
+
+
+async def _start_mapping(ch: Chapter, project: Project, material: extract.Material, tasks: BackgroundTasks,
+                         file: str | None = None, keep_file: bool = False) -> None:
+    """keep_file: re-mapping the same material keeps its stored original; a new upload replaces it."""
+    old = ch.material.file if ch.material else None
     ch.material = material.info()
+    ch.material.file = old if keep_file else file
     ch.status, ch.error, ch.map, ch.steps = "mapping", None, None, extract.fresh_steps()
     ch.steps[0].state = "running"
     ch.updated_at = now()
@@ -139,6 +160,8 @@ async def _start_mapping(ch: Chapter, project: Project, material: extract.Materi
     await store.set_material_text(ch.id, None if material.scanned else material.marked_text())
     await _touch(project)
     tasks.add_task(extract.run, store, ch.id, material)
+    if old and old != ch.material.file:
+        await files.delete([old])
 
 
 # ---------------------------------------------------------------- projects
@@ -186,7 +209,10 @@ async def patch_project(project_id: str, body: ProjectPatch, who: str = Depends(
 
 @router.delete("/projects/{project_id}", status_code=204)
 async def delete_project(project_id: str, who: str = Depends(owner)):
-    await store.delete_project((await _project(project_id, who)).id)
+    p = await _project(project_id, who)
+    keys = [ch.material.file for ch in await store.list_chapters(p.id) if ch.material]
+    await store.delete_project(p.id)
+    await files.delete(keys)
 
 
 # ---------------------------------------------------------------- chapters
@@ -236,6 +262,7 @@ async def patch_chapter(chapter_id: str, body: ChapterPatch, who: str = Depends(
 async def delete_chapter(chapter_id: str, who: str = Depends(owner)):
     ch, p = await _chapter(chapter_id, who)
     await store.delete_chapter(ch.id)
+    await files.delete([ch.material.file if ch.material else None])
     await _touch(p)
 
 
@@ -249,6 +276,7 @@ async def upload_material(chapter_id: str, tasks: BackgroundTasks, who: str = De
     if ch.status == "mapping":
         raise HTTPException(409, "Materi bab ini sedang dipetakan. Tunggu sampai selesai.")
     try:
+        data = b""
         if file is not None:
             data = await file.read(extract.MAX_BYTES + 1)
             material = extract.read_pdf(data, (file.filename or "materi.pdf")[:120])
@@ -258,7 +286,7 @@ async def upload_material(chapter_id: str, tasks: BackgroundTasks, who: str = De
             raise extract.MaterialError("Pilih file PDF atau tempel teks materinya.")
     except extract.MaterialError as e:
         raise HTTPException(422, str(e))
-    await _start_mapping(ch, p, material, tasks)
+    await _start_mapping(ch, p, material, tasks, file=await _store_original(ch, material, data))
     return await _chapter_view(ch, p)
 
 
@@ -271,7 +299,7 @@ async def remap(chapter_id: str, tasks: BackgroundTasks, who: str = Depends(owne
     text = await store.get_material_text(ch.id)
     if not text:
         raise HTTPException(409, "Teks materi tidak tersimpan (misalnya PDF hasil scan). Unggah ulang file-nya.")
-    await _start_mapping(ch, p, _material_from_saved(ch, text), tasks)
+    await _start_mapping(ch, p, _material_from_saved(ch, text), tasks, keep_file=True)
     return await _chapter_view(ch, p)
 
 
@@ -279,6 +307,15 @@ async def remap(chapter_id: str, tasks: BackgroundTasks, who: str = Depends(owne
 async def material_text(chapter_id: str, who: str = Depends(owner)):
     ch, _ = await _chapter(chapter_id, who)
     return {"material": ch.material, "text": await store.get_material_text(ch.id)}
+
+
+@router.get("/chapters/{chapter_id}/material/file")
+async def material_file(chapter_id: str, who: str = Depends(owner)):
+    """A short-lived link to the original PDF, handed out only to the chapter's owner."""
+    ch, _ = await _chapter(chapter_id, who)
+    if not (ch.material and ch.material.file and files.enabled()):
+        raise HTTPException(404, "File asli bab ini tidak disimpan.")
+    return {"url": files.link(ch.material.file, ch.material.name), "expires_in": files.LINK_SECONDS}
 
 
 @router.put("/chapters/{chapter_id}/map")

@@ -117,6 +117,7 @@ class MaterialInfo(BaseModel):
     pages: int
     chars: int
     scanned: bool = False  # PDF without a text layer: the map comes from the page images
+    file: str | None = None  # object key of the original PDF in R2 (private bucket); None when not stored
     uploaded_at: datetime = Field(default_factory=now)
 
 
