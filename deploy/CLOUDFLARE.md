@@ -66,7 +66,24 @@ Sengaja longgar: ini rem untuk banjir, bukan kuota. Kuota sebenarnya tetap di Re
 - **Bot Fight Mode** (Security → Settings → Bot traffic): boleh dinyalakan. Catatan: di paket Free tidak bisa dikecualikan per path, dan kadang menantang permintaan API. Web app sudah menangani itu dengan pesan "muat ulang halaman". Pantau **Security → Analytics → Events** (filter *Bot Fight Mode*) beberapa hari pertama; kalau ada mahasiswa asli yang tertahan di `/api`, matikan. Skrip deteksinya disisipkan inline dan diblokir CSP kita; akibatnya hanya pesan di konsol, tidak memblokir pengunjung.
 - **Under Attack Mode:** biarkan mati. Saat diserang di lapisan web, nyalakan lewat **Rules → Configuration Rules** (Free: 10 aturan) dengan ekspresi `not starts_with(http.request.uri.path, "/api/")` → Security Level: *I'm Under Attack*. Jangan untuk `/api`, karena permintaan latar belakang tidak bisa menjawab tantangannya.
 
-## 6. Cek setelah selesai
+## 6. Turnstile (anti-bot di aksi mahal)
+Sebelum memulai sesi mengajar, "Bobo lupa", mengunggah atau memetakan ulang materi, dan membuat proyek, web app menjalankan widget Turnstile (biasanya tak terlihat) dan API memeriksa tokennya ke Cloudflare. Giliran mengajar tidak memakai Turnstile; itu dijaga rate limit.
+
+1. **Turnstile → Add widget.** Nama `ajarin-aku`, hostname `app.domainmu.id`, mode **Managed**. Jangan tambahkan `localhost` ke widget produksi.
+2. Salin **Site key** dan **Secret key** ke `.env` di VPS:
+   ```
+   TURNSTILE_SITE_KEY=0x4AAAA...
+   TURNSTILE_SECRET_KEY=0x4AAAA...
+   TURNSTILE_HOSTNAMES=app.domainmu.id
+   ```
+   Site key boleh terlihat publik (dikirim ke browser lewat `/api/config`); secret key tidak.
+3. Deploy ulang. `https://app.domainmu.id/api/health` harus menunjukkan `"turnstile": true`.
+
+Untuk pengembangan dan uji otomatis pakai kunci uji Cloudflare (berlaku di `localhost`): site key `1x00000000000000000000AA` dan secret `1x0000000000000000000000000000000AA` selalu lolos; `2x00000000000000000000AB` dan `2x0000000000000000000000000000000AA` selalu gagal. Kosongkan `TURNSTILE_HOSTNAMES` dengan kunci uji. Dengan `APP_ENV=production`, API menolak start kalau secret yang dipasang adalah kunci uji.
+
+Yang terjadi kalau gagal: token kosong atau ditolak → API menjawab 403 dan web app meminta pemeriksaan ulang sekali; Cloudflare tidak bisa dihubungi → 503 "coba lagi sebentar lagi" (API tidak memberi jalan gratis). Token hanya berlaku sekali dan 5 menit; API juga mencatat token yang sudah dipakai di Redis.
+
+## 7. Cek setelah selesai
 - `curl -sI https://app.domainmu.id` menampilkan `server: cloudflare` dan header `content-security-policy`.
 - `curl -m 5 http://<IP-VPS>` gagal (port tertutup).
 - Mulai satu sesi di web app; di **Security → Analytics** permintaan itu tercatat lewat Cloudflare.
@@ -78,4 +95,4 @@ Sengaja longgar: ini rem untuk banjir, bukan kuota. Kuota sebenarnya tetap di Re
 - Rate limiting per metode HTTP, per User-Agent, atau berdasarkan kode respons (misalnya OTP gagal berulang): **Business**.
 - Ekspresi regex di aturan WAF: **Business**.
 
-Sumber: dokumentasi Cloudflare tentang [DDoS](https://developers.cloudflare.com/ddos-protection/), [Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/), [melindungi origin](https://developers.cloudflare.com/fundamentals/security/protect-your-origin-server/), [custom rules](https://developers.cloudflare.com/waf/custom-rules/), [rate limiting rules](https://developers.cloudflare.com/waf/rate-limiting-rules/), [Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/), [JavaScript detections](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/), [Under Attack](https://developers.cloudflare.com/fundamentals/reference/under-attack-mode/), [IP pengunjung](https://developers.cloudflare.com/support/troubleshooting/restoring-visitor-ips/restoring-original-visitor-ips/).
+Sumber: dokumentasi Cloudflare tentang [DDoS](https://developers.cloudflare.com/ddos-protection/), [Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/), [melindungi origin](https://developers.cloudflare.com/fundamentals/security/protect-your-origin-server/), [custom rules](https://developers.cloudflare.com/waf/custom-rules/), [rate limiting rules](https://developers.cloudflare.com/waf/rate-limiting-rules/), [Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/), [JavaScript detections](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/), [Under Attack](https://developers.cloudflare.com/fundamentals/reference/under-attack-mode/), [IP pengunjung](https://developers.cloudflare.com/support/troubleshooting/restoring-visitor-ips/restoring-original-visitor-ips/), [validasi Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/), [kunci uji Turnstile](https://developers.cloudflare.com/turnstile/troubleshooting/testing/).

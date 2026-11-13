@@ -11,7 +11,7 @@ import re
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from . import extract, orchestrator, ratelimit
+from . import extract, orchestrator, ratelimit, turnstile
 from .deps import owner, store
 from .models import Chapter, MapVersion, MaterialMap, Project, now, public
 from .projects import (MASTERED, chapter_card, learning, new_id, next_step, review_topic, session_summary, stats,
@@ -154,7 +154,7 @@ async def list_projects(who: str = Depends(owner)):
     return out
 
 
-@router.post("/projects", status_code=201)
+@router.post("/projects", status_code=201, dependencies=[Depends(turnstile.human("create_project"))])
 async def create_project(body: ProjectIn, who: str = Depends(owner)):
     if len(await store.list_projects(who)) >= 50:
         raise HTTPException(409, "Batas 50 proyek tercapai. Hapus proyek lama dulu.")
@@ -240,7 +240,8 @@ async def delete_chapter(chapter_id: str, who: str = Depends(owner)):
 
 
 # ---------------------------------------------------------------- material and map
-@router.post("/chapters/{chapter_id}/material", status_code=202, dependencies=[Depends(ratelimit.limit_uploads)])
+@router.post("/chapters/{chapter_id}/material", status_code=202,
+             dependencies=[Depends(ratelimit.limit_uploads), Depends(turnstile.human("upload"))])
 async def upload_material(chapter_id: str, tasks: BackgroundTasks, who: str = Depends(owner),
                           file: UploadFile | None = File(default=None), text: str | None = Form(default=None),
                           name: str | None = Form(default=None)):
@@ -261,7 +262,8 @@ async def upload_material(chapter_id: str, tasks: BackgroundTasks, who: str = De
     return await _chapter_view(ch, p)
 
 
-@router.post("/chapters/{chapter_id}/remap", status_code=202, dependencies=[Depends(ratelimit.limit_uploads)])
+@router.post("/chapters/{chapter_id}/remap", status_code=202,
+             dependencies=[Depends(ratelimit.limit_uploads), Depends(turnstile.human("remap"))])
 async def remap(chapter_id: str, tasks: BackgroundTasks, who: str = Depends(owner)):
     ch, p = await _chapter(chapter_id, who)
     if ch.status == "mapping":
@@ -321,7 +323,8 @@ async def map_version(chapter_id: str, version: int, who: str = Depends(owner)):
 
 
 # ---------------------------------------------------------------- teaching
-@router.post("/chapters/{chapter_id}/sessions", dependencies=[Depends(ratelimit.limit_sessions)])
+@router.post("/chapters/{chapter_id}/sessions",
+             dependencies=[Depends(ratelimit.limit_sessions), Depends(turnstile.human("start_session"))])
 async def start_session(chapter_id: str, body: StartIn, who: str = Depends(owner)):
     ch, p = await _chapter(chapter_id, who)
     versions = await store.list_map_versions(ch.id)
@@ -334,7 +337,8 @@ async def start_session(chapter_id: str, body: StartIn, who: str = Depends(owner
     return {"state": public(state), "opening": state.history[0].text, "topic": orchestrator.public_topic(topic)}
 
 
-@router.post("/chapters/{chapter_id}/reviews", dependencies=[Depends(ratelimit.limit_sessions)])
+@router.post("/chapters/{chapter_id}/reviews",
+             dependencies=[Depends(ratelimit.limit_sessions), Depends(turnstile.human("start_review"))])
 async def start_review(chapter_id: str, who: str = Depends(owner)):
     """'Bobo lupa': re-teach a few concepts of a mastered chapter from memory."""
     ch, p = await _chapter(chapter_id, who)

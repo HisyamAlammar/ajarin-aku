@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import llm, orchestrator, ratelimit
+from . import llm, orchestrator, ratelimit, turnstile
 from .api_projects import router as projects_router
 from .config import settings
 from .deps import store
@@ -30,10 +30,13 @@ async def lifespan(_app: FastAPI):
         llm.configure(settings)  # raises if a configured provider has no key
         if not await store.ping():
             raise RuntimeError("cannot reach the database at DATABASE_URL")
-    log.info("store=%s agents=%s", settings.store, llm.describe())
+        if not turnstile.enabled():
+            log.warning("TURNSTILE_SECRET_KEY is empty: expensive actions are protected by rate limits only")
+    log.info("store=%s agents=%s turnstile=%s", settings.store, llm.describe(), turnstile.enabled())
     yield
     await store.close()
     await ratelimit.close()
+    await turnstile.close()
 
 
 app = FastAPI(title="Ajarin Aku API", version="0.2.0", lifespan=lifespan)
@@ -41,7 +44,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Content-Type", "X-Ajarin-Client"],
+    allow_headers=["Content-Type", "X-Ajarin-Client", turnstile.HEADER],
+    expose_headers=["X-Human-Check", "Retry-After"],
 )
 app.include_router(projects_router)
 
@@ -60,8 +64,15 @@ async def health():
         "store": settings.store,
         "db": db_ok,
         "redis": redis_ok,
+        "turnstile": turnstile.enabled(),
         "agents": llm.describe(),
     }
+
+
+@app.get("/api/config")
+async def public_config():
+    """Public settings the web app needs at runtime (one image serves every environment)."""
+    return {"turnstile_site_key": turnstile.site_key()}
 
 
 @app.get("/api/topics")
@@ -78,7 +89,7 @@ async def topics():
     ]
 
 
-@app.post("/api/sessions", dependencies=[Depends(ratelimit.limit_sessions)])
+@app.post("/api/sessions", dependencies=[Depends(ratelimit.limit_sessions), Depends(turnstile.human("start_session"))])
 async def create_session(body: CreateSessionIn):
     try:
         state = await orchestrator.start(store, body.topic_id, body.confidence)

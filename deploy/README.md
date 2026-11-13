@@ -78,7 +78,7 @@ curl -s https://app.domainmu.id/api/health
 
 Update berikutnya cukup `bash scripts/deploy-vps.sh` (menarik commit terbaru, build ulang, menunggu API sehat). Migrasi database berjalan otomatis saat API start.
 
-Sebelum dibuka untuk umum, pasang Cloudflare di depan VPS (DDoS, WAF, bot) lewat Cloudflare Tunnel. Setelah itu port 80/443 bisa ditutup. Langkah-langkahnya: [CLOUDFLARE.md](CLOUDFLARE.md).
+Sebelum dibuka untuk umum, pasang Cloudflare di depan VPS (DDoS, WAF, anti-bot Turnstile) lewat Cloudflare Tunnel. Setelah itu port 80/443 bisa ditutup. Langkah-langkahnya: [CLOUDFLARE.md](CLOUDFLARE.md).
 
 ## 5. Backup harian
 

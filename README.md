@@ -149,7 +149,7 @@ Repo privat akan meminta login GitHub saat `git clone`; pakai personal access to
 Sebelum `FIREBASE_PROJECT_ID` diisi, workflow deploy dilewati tanpa error. Link pratinjau `dev` bisa dilihat di Firebase console → *Hosting* → bagian *Preview channels*, atau di log workflow.
 
 ### Aplikasi lengkap di VPS
-Web app, API, PostgreSQL, dan Redis berjalan di satu VPS dengan Docker Compose. Panduan langkah demi langkah (mengamankan server, Docker, Tailscale, `.env`, HTTPS, backup) ada di [deploy/README.md](deploy/README.md). Untuk produksi, taruh Cloudflare di depannya (DDoS, WAF, bot) lewat Cloudflare Tunnel: [deploy/CLOUDFLARE.md](deploy/CLOUDFLARE.md). Setelah setup, setiap update cukup:
+Web app, API, PostgreSQL, dan Redis berjalan di satu VPS dengan Docker Compose. Panduan langkah demi langkah (mengamankan server, Docker, Tailscale, `.env`, HTTPS, backup) ada di [deploy/README.md](deploy/README.md). Untuk produksi, taruh Cloudflare di depannya (DDoS, WAF, anti-bot) lewat Cloudflare Tunnel: [deploy/CLOUDFLARE.md](deploy/CLOUDFLARE.md). Setelah setup, setiap update cukup:
 
 ```bash
 bash scripts/deploy-vps.sh
@@ -232,6 +232,6 @@ Salin `backend/app/topics/binary_search.json`, ubah `id`, konsep, kriteria, misk
 - Jangan commit `.env` atau API key. `.env` sudah ada di `.gitignore`.
 - Di VPS hanya port 22, 80, dan 443 yang terbuka; di belakang Cloudflare Tunnel hanya 22. PostgreSQL, Redis, dan API hanya bisa dicapai dari jaringan Docker; Ollama di laptop hanya lewat Tailscale.
 - Rate limit per browser dan per IP (`RATE_*`) menjaga anggaran AI. IP yang dipakai adalah IP pengunjung yang ditentukan Caddy; header `X-Forwarded-For` palsu tidak berpengaruh.
-- Cloudflare (DDoS, WAF, rate limit di tepi): [deploy/CLOUDFLARE.md](deploy/CLOUDFLARE.md).
-- Caddy mengirim Content-Security-Policy ketat: skrip hanya dari domain sendiri, tanpa skrip inline. Font disajikan dari domain sendiri.
+- Cloudflare (DDoS, WAF, rate limit di tepi) dan Turnstile (anti-bot sebelum aksi mahal): [deploy/CLOUDFLARE.md](deploy/CLOUDFLARE.md).
+- Caddy mengirim Content-Security-Policy ketat: skrip hanya dari domain sendiri dan Turnstile, tanpa skrip inline. Font disajikan dari domain sendiri.
 - Transkrip disimpan di PostgreSQL milik kalian dan ikut backup harian.

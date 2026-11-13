@@ -85,6 +85,13 @@ class Settings:
     # The per-IP ceiling is this many times the per-browser limit: a class on campus Wi-Fi shares one address.
     rate_ip_factor: int = field(default_factory=lambda: max(1, int(_env("RATE_IP_FACTOR", "6") or 1)))
 
+    # ---- Cloudflare Turnstile (anti-bot) on expensive actions. Empty secret = off (development). ----
+    turnstile_site_key: str = field(default_factory=lambda: _env("TURNSTILE_SITE_KEY"))
+    turnstile_secret: str = field(default_factory=lambda: _env("TURNSTILE_SECRET_KEY"))
+    # Hostnames the widget may run on, e.g. app.ajarinaku.id. Empty = not checked (Cloudflare test keys
+    # always answer example.com).
+    turnstile_hostnames: list[str] = field(default_factory=lambda: _list(_env("TURNSTILE_HOSTNAMES")))
+
     allowed_origins: list[str] = field(
         default_factory=lambda: _list(_env("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"))
     )
@@ -111,6 +118,10 @@ class Settings:
             problems.append("REDIS_URL is empty (needed for rate limits)")
         if not (self.anthropic_api_key or self.gemini_api_key or (self.openai_api_key and self.openai_model)):
             problems.append("no AI key is set (ANTHROPIC_API_KEY, GEMINI_API_KEY or OPENAI_API_KEY + OPENAI_MODEL)")
+        if self.turnstile_secret.startswith(("1x0000", "2x0000", "3x0000")):
+            problems.append("TURNSTILE_SECRET_KEY is a Cloudflare test key, which lets every bot through")
+        if bool(self.turnstile_secret) != bool(self.turnstile_site_key):
+            problems.append("set both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, or neither")
         return problems
 
 

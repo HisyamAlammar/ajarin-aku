@@ -1,4 +1,4 @@
-"""Abuse protection: rate limits per browser and per IP, and the IP the API trusts.
+"""Abuse protection: rate limits per browser and per IP, the IP the API trusts, and the anti-bot check.
 
 Redis-backed tests are skipped unless TEST_REDIS_URL is set (CI sets it).
 """
@@ -74,3 +74,107 @@ def test_material_uploads_are_rate_limited(monkeypatch):
         assert client.post(f"/api/chapters/{cid}/material", data=text, headers=h).status_code == 429
         assert client.post(f"/api/chapters/{cid}/remap", headers=h).status_code == 429
 
+
+# ---------------------------------------------------------------- Turnstile (anti-bot)
+from app import turnstile  # noqa: E402
+
+PROJECT = {"title": "Kalkulus", "chapters": ["Limit"]}
+
+
+class Siteverify:
+    """Stands in for Cloudflare's siteverify and records what the API sent."""
+
+    def __init__(self, **answer):
+        self.answer = {"success": True, "hostname": "app.ajarin.test", "action": "create_project", **answer}
+        self.calls = []
+        self.fail = None
+
+    async def __call__(self, data):
+        self.calls.append(data)
+        if self.fail:
+            raise self.fail
+        return dict(self.answer)
+
+
+@pytest.fixture
+def cf(monkeypatch):
+    monkeypatch.setattr(turnstile, "settings", Settings(
+        turnstile_secret="0x4AAAAAAA-secret", turnstile_site_key="0x4AAAAAAA-site",
+        turnstile_hostnames=["app.ajarin.test"], redis_url=""))
+    fake = Siteverify()
+    monkeypatch.setattr(turnstile, "_post", fake)
+    return fake
+
+
+def test_turnstile_is_off_without_a_secret():
+    with TestClient(app) as client:
+        assert client.post("/api/projects", json=PROJECT, headers=browser()).status_code == 201
+        assert client.get("/api/config").json() == {"turnstile_site_key": ""}
+        assert client.get("/api/health").json()["turnstile"] is False
+
+
+def test_expensive_actions_need_a_token_and_cloudflare_says_yes(cf):
+    with TestClient(app, client=("203.0.113.9", 4000)) as client:
+        assert client.get("/api/config").json() == {"turnstile_site_key": "0x4AAAAAAA-site"}
+        r = client.post("/api/projects", json=PROJECT, headers=browser())
+        assert r.status_code == 403 and r.headers["X-Human-Check"] == "required"
+        assert cf.calls == []  # no token: Cloudflare is not even asked
+
+        r = client.post("/api/projects", json=PROJECT, headers={**browser(), "X-Turnstile-Token": "tok-1"})
+        assert r.status_code == 201, r.text
+        sent = cf.calls[-1]
+        assert sent["secret"] == "0x4AAAAAAA-secret" and sent["response"] == "tok-1"
+        assert sent["remoteip"] == "203.0.113.9" and len(sent["idempotency_key"]) == 36
+
+
+@pytest.mark.parametrize("answer, status, reason", [
+    ({"success": False, "error-codes": ["invalid-input-response"]}, 403, "failed"),
+    ({"action": "upload"}, 403, "failed"),            # a token made for another action
+    ({"hostname": "evil.example"}, 403, "failed"),    # a token made on another site
+])
+def test_wrong_tokens_are_refused(cf, answer, status, reason):
+    cf.answer.update(answer)
+    with TestClient(app) as client:
+        r = client.post("/api/projects", json=PROJECT, headers={**browser(), "X-Turnstile-Token": "tok"})
+    assert r.status_code == status and r.headers["X-Human-Check"] == reason
+
+
+def test_cloudflare_unreachable_means_try_again_not_free_pass(cf):
+    cf.fail = RuntimeError("timeout")
+    with TestClient(app) as client:
+        r = client.post("/api/projects", json=PROJECT, headers={**browser(), "X-Turnstile-Token": "tok"})
+    assert r.status_code == 503 and r.headers["X-Human-Check"] == "unavailable"
+
+
+def test_each_protected_route_asks_for_its_own_action(cf):
+    """Starting a session checks for a start_session token; the turns themselves need none."""
+    cf.answer["action"] = "start_session"
+    with TestClient(app) as client:
+        h = browser()
+        r = client.post("/api/sessions", json={"topic_id": "binary-search", "confidence": 4}, headers=h)
+        assert r.status_code == 403
+        r = client.post("/api/sessions", json={"topic_id": "binary-search", "confidence": 4},
+                        headers={**h, "X-Turnstile-Token": "tok"})
+        assert r.status_code == 200
+        sid = r.json()["state"]["id"]
+        assert client.post(f"/api/sessions/{sid}/turns", json={"text": "Halo Bobo"}, headers=h).status_code == 200
+
+
+@needs_redis
+def test_a_token_works_once(cf, monkeypatch):
+    monkeypatch.setattr(ratelimit, "settings", Settings(redis_url=REDIS))
+    monkeypatch.setattr(ratelimit, "_client", None)
+    token = f"tok-{uuid.uuid4()}"
+    with TestClient(app) as client:
+        h = {**browser(), "X-Turnstile-Token": token}
+        assert client.post("/api/projects", json=PROJECT, headers=h).status_code == 201
+        r = client.post("/api/projects", json=PROJECT, headers=h)
+        assert r.status_code == 403 and r.headers["X-Human-Check"] == "failed"
+    assert len(cf.calls) == 1
+
+
+def test_production_refuses_cloudflare_test_keys():
+    s = Settings(turnstile_secret="1x0000000000000000000000000000000AA", turnstile_site_key="1x00000000000000000000AA")
+    assert any("test key" in p for p in s.production_problems())
+    half = Settings(turnstile_secret="0x4AAA-secret", turnstile_site_key="")
+    assert any("TURNSTILE_SITE_KEY" in p for p in half.production_problems())
