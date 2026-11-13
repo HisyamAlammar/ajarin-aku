@@ -1,0 +1,21 @@
+# Ajarin Aku behind Cloudflare (proxy, DDoS protection, WAF) through Cloudflare Tunnel.
+# The VPS publishes no ports at all: cloudflared dials out to Cloudflare, so nobody can bypass Cloudflare
+# by hitting the server's IP. Guide: deploy/CLOUDFLARE.md.
+#
+# Enable it by adding this line to .env, then `docker compose up -d --build` (or scripts/deploy-vps.sh) as usual:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.cloudflare.yml
+# Needs Docker Compose 2.24 or newer (for !reset).
+services:
+  web:
+    ports: !reset []
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.tunnel", "--adapter", "caddyfile"]
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.7
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      # From Cloudflare: Networking > Tunnels > your tunnel. Keep it in .env only; it is a password.
+      TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN:?set CF_TUNNEL_TOKEN in .env (see deploy/CLOUDFLARE.md)}
+    depends_on:
+      - web

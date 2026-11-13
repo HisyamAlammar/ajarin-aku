@@ -240,7 +240,7 @@ async def delete_chapter(chapter_id: str, who: str = Depends(owner)):
 
 
 # ---------------------------------------------------------------- material and map
-@router.post("/chapters/{chapter_id}/material", status_code=202)
+@router.post("/chapters/{chapter_id}/material", status_code=202, dependencies=[Depends(ratelimit.limit_uploads)])
 async def upload_material(chapter_id: str, tasks: BackgroundTasks, who: str = Depends(owner),
                           file: UploadFile | None = File(default=None), text: str | None = Form(default=None),
                           name: str | None = Form(default=None)):
@@ -261,7 +261,7 @@ async def upload_material(chapter_id: str, tasks: BackgroundTasks, who: str = De
     return await _chapter_view(ch, p)
 
 
-@router.post("/chapters/{chapter_id}/remap", status_code=202)
+@router.post("/chapters/{chapter_id}/remap", status_code=202, dependencies=[Depends(ratelimit.limit_uploads)])
 async def remap(chapter_id: str, tasks: BackgroundTasks, who: str = Depends(owner)):
     ch, p = await _chapter(chapter_id, who)
     if ch.status == "mapping":
