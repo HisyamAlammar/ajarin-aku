@@ -80,6 +80,8 @@ export const api = {
   approveMap: (id, map) => request(`/chapters/${id}/map/approve`, { method: "POST", json: { map } }),
   mapVersion: (id, v) => request(`/chapters/${id}/map/versions/${v}`),
   startChapterSession: (id, confidence) => request(`/chapters/${id}/sessions`, { method: "POST", json: { confidence } }),
+  startReview: (id) => request(`/chapters/${id}/reviews`, { method: "POST" }),
+  finishReview: (sessionId) => request(`/sessions/${sessionId}/review/finish`, { method: "POST" }),
 
   startDemo: (topicId, confidence) => request("/sessions", { method: "POST", json: { topic_id: topicId, confidence } }),
   session: (id) => request(`/sessions/${id}`),

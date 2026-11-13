@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import Bobo from "../components/Bobo.jsx";
 import StartSession from "../components/StartSession.jsx";
 import { Btn, Chip, ErrorBox, Icon, Spinner, Win, useConfirm, useToast } from "../components/ui.jsx";
-import { go, paths, reducedMotion, useLoad, useMedia } from "../lib.js";
+import { go, inDays, paths, reducedMotion, useLoad, useMedia } from "../lib.js";
 import { buzz, play, setSound, soundOn } from "../sound.js";
 import { MaterialText } from "./Chapter.jsx";
 
@@ -44,7 +44,8 @@ export default function SessionPage({ id }) {
         <span aria-current="page">{s.data.topic.course ? `${s.data.topic.course} · ` : ""}{s.data.topic.title}</span>
         {s.data.map_version ? <Chip dot={false} className="mono">peta v{s.data.map_version}</Chip> : <Chip dot={false}>demo</Chip>}
       </nav>
-      {phase === "report" ? <Report id={id} data={s.data} /> : <Room id={id} data={s.data} phase={phase} setPhase={setPhase} />}
+      {phase === "report" ? (s.data.kind === "review" ? <ReviewResult id={id} data={s.data} /> : <Report id={id} data={s.data} />)
+        : <Room id={id} data={s.data} phase={phase} setPhase={setPhase} />}
     </main>
   );
 }
@@ -119,6 +120,7 @@ function Room({ id, data, phase, setPhase }) {
   const [confirm, confirmDialog] = useConfirm();
 
   const teaching = phase === "teach";
+  const review = data.kind === "review";  // "Bobo lupa": re-teach a few concepts from memory, no solo question
   const slots = Object.fromEntries(ids.map((cid) => [cid, slotOf(state.status[cid], cid, state, misId)]));
   const understood = ids.filter((cid) => state.status[cid] === "understood").length;
   const allDone = understood === ids.length;
@@ -213,7 +215,24 @@ function Room({ id, data, phase, setPhase }) {
     setAnnounce(`${said.join(". ") || "Belum menyentuh konsep mana pun"}. Skor konsep ${conceptScore(after.status, ids)} dari ${CONCEPT_POINTS}.${broke ? " Keyakinan keliru Bobo patah." : ""}`);
   }
 
+  async function finishReview() {
+    const missing = ids.length - understood;
+    if (missing > 0 && left > 0) {
+      const ok = await confirm({ title: "Selesai mengingatkan?", ok: "Selesai", cancel: "Ingatkan lagi",
+        body: `Masih ada ${missing} konsep yang belum Bobo ingat. Kalau selesai sekarang, pengingatnya dijadwalkan lagi besok.` });
+      if (!ok) return;
+    }
+    try {
+      const r = await api.finishReview(id);
+      play(r.ok ? "win" : "soft");
+      setPhase("report");
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+
   async function toTransfer() {
+    if (review) { finishReview(); return; }
     const missing = ids.length - understood;
     if (missing > 0 && left > 0) {
       const ok = await confirm({ title: "Lanjut ke uji solo?", ok: "Lanjut uji solo", cancel: "Ajari lagi",
@@ -233,7 +252,7 @@ function Room({ id, data, phase, setPhase }) {
   }, [lastBobo, boss, state.turns]);
   const stuck = msgs.filter((m) => m.role === "student").slice(-2);
   const nextGap = topic.concepts.find((c) => state.status[c.id] !== "understood" && c.pages?.length);
-  const showPeek = state.chapter_id && nextGap && stuck.length === 2 && stuck.every((m) => m.verdicts && m.verdicts.length === 0);
+  const showPeek = !review && state.chapter_id && nextGap && stuck.length === 2 && stuck.every((m) => m.verdicts && m.verdicts.length === 0);
 
   function insert(starter) {
     setText((t) => (t.trim() ? `${t.trimEnd()} ${starter}` : starter));
@@ -256,7 +275,7 @@ function Room({ id, data, phase, setPhase }) {
 
   return (
     <div className={`classroom ${teaching ? "" : "is-transfer"}`}>
-      <Win title={teaching ? `kelas · ${topic.title}` : "uji solo · bobo tidur, AI mati"} className="classwin" right={tools}>
+      <Win title={review ? `pengingat · ${topic.title}` : teaching ? `kelas · ${topic.title}` : "uji solo · bobo tidur, AI mati"} className="classwin" right={tools}>
         <div className="cw-body">
           <div className={`panggung ${teaching ? "" : "lamp"}`}>
             {teaching && !briefing && <BossNote belief={topic.belief} state={boss} compact={phone} />}
@@ -279,10 +298,16 @@ function Room({ id, data, phase, setPhase }) {
             <div className="chatcol">
               <div className="cc-top">
                 <span className="turns mono">giliran <b>{state.turns}</b>/{maxTurns}</span>
-                <span className="scorepill" aria-label={`Skor konsep ${score} dari ${CONCEPT_POINTS}`}>
-                  skor konsep <b className="mono">{score}</b><span className="mono muted">/{CONCEPT_POINTS}</span>
-                  {gain && <span key={gain.key} className="gain mono" aria-hidden="true">+{gain.n}{gain.connect ? " · koneksi!" : ""}</span>}
-                </span>
+                {review ? (
+                  <span className="scorepill" aria-label={`Bobo ingat lagi ${understood} dari ${ids.length} konsep`}>
+                    ingat lagi <b className="mono">{understood}</b><span className="mono muted">/{ids.length}</span>
+                  </span>
+                ) : (
+                  <span className="scorepill" aria-label={`Skor konsep ${score} dari ${CONCEPT_POINTS}`}>
+                    skor konsep <b className="mono">{score}</b><span className="mono muted">/{CONCEPT_POINTS}</span>
+                    {gain && <span key={gain.key} className="gain mono" aria-hidden="true">+{gain.n}{gain.connect ? " · koneksi!" : ""}</span>}
+                  </span>
+                )}
               </div>
               <div className="sr-only" aria-live="polite">{announce}</div>
 
@@ -296,15 +321,15 @@ function Room({ id, data, phase, setPhase }) {
               {err && <ErrorBox error={{ message: err }} />}
               {allDone && !busy && (
                 <div className="nudge ok">
-                  <span><b>Bobo udah paham semua konsep!</b> {boss === "broken" ? "Keyakinan kelirunya juga sudah patah." : "Tinggal patahin keyakinan kelirunya, atau langsung uji solo."}</span>
-                  <Btn kind="aqua" size="sm" iconRight="right" onClick={toTransfer}>Uji solo</Btn>
+                  <span><b>{review ? "Bobo ingat lagi semuanya!" : "Bobo udah paham semua konsep!"}</b> {review ? "Selesaikan pengingatnya." : boss === "broken" ? "Keyakinan kelirunya juga sudah patah." : "Tinggal patahin keyakinan kelirunya, atau langsung uji solo."}</span>
+                  <Btn kind="aqua" size="sm" iconRight="right" onClick={toTransfer}>{review ? "Selesai" : "Uji solo"}</Btn>
                 </div>
               )}
               {!allDone && left > 0 && left <= 3 && <p className="nudge calm small">Sisa {left} giliran lagi. Fokus ke konsep yang gemnya masih kosong.</p>}
               {left <= 0 && (
                 <div className="nudge">
-                  <span>Giliran habis. Saatnya Bobo tidur dan kamu uji solo.</span>
-                  <Btn kind="aqua" size="sm" iconRight="right" onClick={() => setPhase("transfer")}>Uji solo</Btn>
+                  <span>{review ? "Giliran habis. Lihat apa yang Bobo ingat." : "Giliran habis. Saatnya Bobo tidur dan kamu uji solo."}</span>
+                  <Btn kind="aqua" size="sm" iconRight="right" onClick={() => (review ? finishReview() : setPhase("transfer"))}>{review ? "Lihat hasil" : "Uji solo"}</Btn>
                 </div>
               )}
 
@@ -324,7 +349,7 @@ function Room({ id, data, phase, setPhase }) {
               )}
               <div className="cc-foot">
                 <span className="muted small">{offline ? "Mode offline: penilaian dari aturan sederhana, bukan AI." : fine ? "Enter untuk kirim · Shift+Enter baris baru" : ""}</span>
-                <Btn kind={allDone ? "aqua" : "ghost"} size="sm" iconRight="right" disabled={state.turns < 1 || busy} onClick={toTransfer}>Selesai, uji solo</Btn>
+                <Btn kind={allDone ? "aqua" : "ghost"} size="sm" iconRight="right" disabled={state.turns < 1 || busy} onClick={toTransfer}>{review ? "Selesai mengingatkan" : "Selesai, uji solo"}</Btn>
               </div>
             </div>
           ) : (
@@ -337,7 +362,7 @@ function Room({ id, data, phase, setPhase }) {
         </div>
 
         {briefing && teaching && (
-          <Briefing topic={topic} maxTurns={maxTurns} onStart={startTeaching} />
+          <Briefing topic={topic} maxTurns={maxTurns} onStart={startTeaching} review={review} />
         )}
       </Win>
       {peekMaterial && state.chapter_id && <MaterialText chapterId={state.chapter_id} onClose={() => setPeekMaterial(false)} />}
@@ -379,7 +404,29 @@ function highlight(text, quote) {
 }
 
 // ---------------------------------------------------------------- mission briefing before the first message
-function Briefing({ topic, maxTurns, onStart }) {
+function Briefing({ topic, maxTurns, onStart, review }) {
+  if (review) {
+    return (
+      <div className="briefing" role="dialog" aria-modal="false" aria-labelledby="brief-h">
+        <div className="brief-card">
+          <span className="label">bobo lupa!</span>
+          <h2 id="brief-h">Ingatkan Bobo <span>{topic.title}</span></h2>
+          <p>Udah beberapa hari sejak kamu ngajarin dia. Sekarang dia lupa-lupa ingat, dan keyakinan lamanya muncul lagi:</p>
+          <BossNote belief={topic.belief} state="active" />
+          <div className="brief-goal">
+            <b>Bobo perlu ingat lagi {topic.concepts.length} konsep</b>
+            <Notebook concepts={topic.concepts} slots={{}} />
+          </div>
+          <ul className="brief-rules">
+            <li><Icon name="book" size={16} /><span><b>Tutup catatanmu.</b> Jelasin dari ingatan. Justru ini yang bikin materi nempel lama.</span></li>
+            <li><Icon name="target" size={16} /><span>Patahin lagi keyakinan lamanya pakai alasan.</span></li>
+          </ul>
+          <p className="muted small">Maks {maxTurns} giliran, tanpa soal solo. Kalau berhasil, bab ini jadi <b>diingat</b> dan Bobo baru lupa lagi jauh lebih lama.</p>
+          <Btn kind="aqua" size="lg" icon="refresh" onClick={onStart}>Mulai mengingatkan</Btn>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="briefing" role="dialog" aria-modal="false" aria-labelledby="brief-h">
       <div className="brief-card">
@@ -665,3 +712,61 @@ function Report({ id, data }) {
     </div>
   );
 }
+
+// ---------------------------------------------------------------- reminder results
+function ReviewResult({ id, data }) {
+  const r = useLoad(() => api.report(id), [id]);
+  if (!r.data) return r.error ? <ErrorBox error={r.error} onRetry={r.reload} /> : <Spinner label="Menyusun hasil…" />;
+  const rep = r.data;
+  const concepts = data.topic.concepts;
+  const slots = Object.fromEntries(rep.concepts.map((c) => [c.id, c.status === "understood" ? "full" : c.status === "partial" ? "half" : c.status === "misconception" ? "wrong" : "empty"]));
+  const missed = rep.concepts.filter((c) => c.status !== "understood");
+  const next = rep.next;
+  return (
+    <div className="report">
+      <Win title={`pengingat · ${data.topic.title}`} className="rep-hero">
+        {rep.ok && <Confetti />}
+        <div className="rh-body">
+          <div className="rh-stage" aria-hidden="true">
+            <Bobo mood={rep.ok ? "love" : "embarrassed"} fill={0.8} turn={-0.2} notes={rep.concepts.filter((c) => c.status === "understood").map((c) => c.label)} />
+            <div className="podium" />
+          </div>
+          <div className="rh-text">
+            <div className="rv" style={{ "--d": "100ms" }}>
+              {rep.ok ? <div className="stamp gold">bobo ingat lagi!</div>
+                : <div className="gapline"><b>Bobo masih lupa sebagian.</b> Nggak papa, lupa itu bagian dari belajar. Kita coba lagi besok.</div>}
+            </div>
+            <div className="rv" style={{ "--d": "500ms" }}>
+              <Notebook concepts={concepts} slots={slots} stagger />
+            </div>
+            <div className={`rv bossline b-${rep.misconception.fixed ? "broken" : "active"}`} style={{ "--d": "1100ms" }}>
+              <Icon name="target" size={16} />
+              <span>{rep.misconception.fixed ? <><b>Keyakinan lama Bobo patah lagi.</b> “{rep.misconception.belief}”</> : <><b>Keyakinan lama Bobo masih nempel:</b> “{rep.misconception.belief}”</>}</span>
+            </div>
+            {next && (
+              <div className="rv nextreview" style={{ "--d": "1500ms" }}>
+                <div className="stages" aria-label={`Sudah diingat ${next.stage} dari ${next.steps} kali`}>
+                  {Array.from({ length: next.steps }, (_, i) => <i key={i} className={i < next.stage ? "on" : ""} />)}
+                  <span className="mono small">diingat {next.stage}/{next.steps}</span>
+                </div>
+                <p>{next.due ? "Pengingat berikutnya sudah bisa dimulai." : `Pengingat berikutnya ${inDays(next.due_at)} (${dateLong(next.due_at)}).`}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </Win>
+      <div className="rep-cta">
+        {rep.chapter_id && <Btn kind="aqua" size="lg" icon="left" onClick={() => go(paths.chapter(rep.chapter_id, "riwayat"))}>Kembali ke bab</Btn>}
+        {rep.project_id && <Btn kind="silver" size="lg" icon="book" onClick={() => go(paths.project(rep.project_id))}>Bab lain</Btn>}
+      </div>
+      {missed.length > 0 && (
+        <div className="sticky reread">
+          <span className="sticky-label">baca ulang sebelum besok</span>
+          <ul>{missed.map((c) => <li key={c.id}>{c.label}{c.pages?.length ? ` (hal. ${c.pages.join(", ")})` : ""}</li>)}</ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const dateLong = (iso) => new Intl.DateTimeFormat("id", { weekday: "long", day: "numeric", month: "long" }).format(new Date(iso));

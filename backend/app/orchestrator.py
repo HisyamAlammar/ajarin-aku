@@ -21,6 +21,10 @@ def topic_of(state: SessionState) -> dict:
     return state.topic or get_topic(state.topic_id)
 
 
+def max_turns(topic: dict) -> int:
+    return topic.get("max_turns") or settings.max_turns
+
+
 def public_topic(topic: dict) -> dict:
     """What the student may see while teaching: never the material, the rubric criteria or the transfer answer."""
     return {
@@ -114,16 +118,44 @@ async def start_topic(store: Store, topic: dict, confidence: int, *, owner: str,
     return state
 
 
+async def start_review(store: Store, topic: dict, *, owner: str, project_id: str, chapter_id: str,
+                       map_version: int) -> SessionState:
+    """'Bobo lupa': a short session in which the student re-teaches a few concepts of a mastered chapter."""
+    state = new_state(topic, 4)  # confidence is not asked for a reminder
+    state.kind, state.topic, state.owner, state.project_id = "review", topic, owner, project_id
+    state.chapter_id, state.map_version = chapter_id, map_version
+    await store.create(state)
+    return state
+
+
+async def finish_review(store: Store, session_id: str) -> SessionState:
+    state = await store.get(session_id)
+    if state is None:
+        raise KeyError(session_id)
+    if state.kind != "review":
+        raise SessionError("Ini bukan sesi pengingat.")
+    if state.phase == "done":
+        raise SessionError("Sesi pengingat ini sudah selesai.")
+    if state.turns < 1:
+        raise SessionError("Ingatkan Bobo minimal satu kali dulu.")
+    expected = state.version
+    state.phase = "done"
+    state.ended_at = now()
+    state.review_ok = all(st == "understood" for st in state.status.values())
+    return await store.save(state, expected)
+
+
 async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
     state = await store.get(session_id)
     if state is None:
         raise KeyError(session_id)
     if state.phase != "teaching":
         raise SessionError("Sesi mengajar sudah selesai.")
-    if state.turns >= settings.max_turns:
-        raise SessionError(f"Batas {settings.max_turns} giliran tercapai. Lanjutkan ke uji mandiri.")
-
     topic = topic_of(state)
+    limit = max_turns(topic)
+    if state.turns >= limit:
+        raise SessionError(f"Batas {limit} giliran tercapai. Lanjutkan ke langkah berikutnya.")
+
     expected = state.version
     before = dict(state.status)
 
@@ -199,6 +231,7 @@ async def answer_transfer(store: Store, session_id: str, answer: int) -> dict:
     state.transfer_answer = answer
     state.transfer_correct = answer == transfer["answer"]
     state.phase = "done"
+    state.ended_at = now()
     await store.save(state, expected)
     out = {"correct": state.transfer_correct, "answer": transfer["answer"]}
     for key in ("trace", "explanation"):

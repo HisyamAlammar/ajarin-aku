@@ -137,3 +137,14 @@ async def test_postgres_projects_chapters_versions_and_cascade(pg):
     await pg.delete_project(p.id)  # chapters, versions and sessions go with it
     assert await pg.get_chapter(ch.id) is None and await pg.list_map_versions(ch.id) == []
     assert await pg.get(state.id) is None
+
+
+@needs_db
+async def test_postgres_keeps_review_sessions(pg):
+    topic = dict(orchestrator.get_topic("binary-search"), kind="review", max_turns=8)
+    state = await orchestrator.start_review(pg, topic, owner="o" * 16, project_id="p", chapter_id=None, map_version=1)
+    await orchestrator.run_turn(pg, state.id, "Binary search hanya bisa dipakai kalau array sudah terurut.")
+    done = await orchestrator.finish_review(pg, state.id)
+    again = await pg.get(state.id)
+    assert again.kind == "review" and again.review_ok is done.review_ok is False and again.ended_at is not None
+    assert orchestrator.max_turns(again.topic) == 8

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { api } from "../api.js";
 import StartSession from "../components/StartSession.jsx";
 import { Btn, Empty, ErrorBox, Icon, Modal, Segments, Spinner, StatusChip, useConfirm, useToast } from "../components/ui.jsx";
-import { COLOR_NAME, COLORS, ago, go, paths, useLoad } from "../lib.js";
+import { COLOR_NAME, COLORS, MASTERED, ago, go, inDays, paths, startReview, useLoad } from "../lib.js";
 
 const ACTION = {
   empty: ["Unggah materi", "upload", "materi"],
@@ -12,12 +12,14 @@ const ACTION = {
   ready: ["Ajari Bobo", "play", null],
   practice: ["Ulangi sesi", "refresh", null],
   mastered: ["Lihat riwayat", "history", "riwayat"],
+  remembered: ["Lihat riwayat", "history", "riwayat"],
+  review_due: ["Ingatkan Bobo", "refresh", "review"],
 };
 const FILTERS = [
   ["all", "Semua", () => true],
-  ["todo", "Perlu tindakan", (c) => ["empty", "draft", "failed", "practice"].includes(c.learning.status)],
+  ["todo", "Perlu tindakan", (c) => ["empty", "draft", "failed", "practice", "review_due"].includes(c.learning.status)],
   ["ready", "Siap diajarkan", (c) => c.learning.status === "ready"],
-  ["done", "Dikuasai", (c) => c.learning.status === "mastered"],
+  ["done", "Dikuasai", (c) => MASTERED.includes(c.learning.status)],
 ];
 
 export default function ProjectPage({ id }) {
@@ -44,9 +46,11 @@ export default function ProjectPage({ id }) {
   }
   const { project: p, stats: s, next } = d;
 
-  function act(c) {
+  async function act(c) {
     const [, , tab] = ACTION[c.learning.status];
-    if (tab) go(paths.chapter(c.id, tab));
+    if (tab === "review") {
+      try { await startReview(api, c.id); } catch (e) { toast(e.message, "bad"); }
+    } else if (tab) go(paths.chapter(c.id, tab));
     else setStarting(c);
   }
 
@@ -123,7 +127,7 @@ export default function ProjectPage({ id }) {
             </div>
             <div>
               <b className="ov-title">bab dikuasai</b>
-              <p className="muted small">Dikuasai artinya sesi terakhir bab itu skornya ≥ 80 dan uji mandirinya benar.</p>
+              <p className="muted small">Dikuasai artinya sesi terakhir bab itu skornya ≥ 80 dan uji mandirinya benar. Sesudahnya Bobo pelan-pelan lupa; ingatkan dia supaya babnya jadi <b className="gold">diingat</b>.</p>
             </div>
           </div>
           <Segments chapters={chapters} className="big" />
@@ -131,7 +135,7 @@ export default function ProjectPage({ id }) {
             <div><dt>Peta disetujui</dt><dd>{s.mapped}</dd></div>
             <div><dt>Sudah dilatih</dt><dd>{s.practiced}</dd></div>
             <div><dt>Perlu dicek</dt><dd className={s.needs_check ? "warn" : ""}>{s.needs_check}</dd></div>
-            <div><dt>Belum ada materi</dt><dd>{chapters.filter((c) => c.learning.status === "empty").length}</dd></div>
+            <div><dt>Diingat <span className="goldstar" aria-hidden="true">★</span></dt><dd className={s.remembered ? "gold" : ""}>{s.remembered}</dd></div>
           </dl>
         </div>
         <div className="sticky nextnote">
@@ -177,13 +181,14 @@ export default function ProjectPage({ id }) {
               const L = c.learning;
               return (
                 <li key={c.id} className={`crow s-${L.status} ${isNext ? "is-next" : ""}`}>
-                  <span className="cnum" aria-hidden="true">{L.status === "mastered" ? <Icon name="check" size={16} /> : i + 1}</span>
+                  <span className="cnum" aria-hidden="true">{MASTERED.includes(L.status) && L.status !== "review_due" ? <Icon name="check" size={16} /> : L.status === "review_due" ? "?" : i + 1}</span>
                   <a className="cmain" href={`#${paths.chapter(c.id)}`}>
                     <b>{c.title}</b>
                     <span className="cmeta">
                       {c.material ? <span><Icon name={c.material.kind === "pdf" ? "file" : "text"} size={13} /> {c.material.name}{c.material.pages ? ` · ${c.material.pages} hal.` : ""}</span> : <span>Belum ada materi</span>}
                       {c.map_version > 0 && <span><Icon name="map" size={13} /> peta v{c.map_version} · {c.concepts} konsep</span>}
                       {L.sessions_done > 0 && <span><Icon name="history" size={13} /> {L.sessions_done} sesi · skor terakhir {L.last_score}</span>}
+                      {L.review && <span className={L.review.due ? "lupa" : ""}><Icon name="clock" size={13} /> {L.review.due ? "Bobo lupa, ingatkan sekarang" : `Bobo lupa ${inDays(L.review.due_at)}`}{L.review.stage > 0 ? ` · diingat ${L.review.stage}×` : ""}</span>}
                     </span>
                   </a>
                   <StatusChip learning={L} />
