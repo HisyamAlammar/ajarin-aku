@@ -178,7 +178,8 @@ async def list_projects(who: str = Depends(owner)):
     return out
 
 
-@router.post("/projects", status_code=201, dependencies=[Depends(turnstile.human("create_project"))])
+@router.post("/projects", status_code=201,
+             dependencies=[Depends(ratelimit.limit_edits), Depends(turnstile.human("create_project"))])
 async def create_project(body: ProjectIn, who: str = Depends(owner)):
     if len(await store.list_projects(who)) >= 50:
         raise HTTPException(409, "Batas 50 proyek tercapai. Hapus proyek lama dulu.")

@@ -101,9 +101,17 @@ def test_production_lists_what_is_missing():
                     gemini_api_key="", openai_api_key="", local_base_url="", agents=agents)
     problems = " | ".join(bare.production_problems())
     assert "DATABASE_URL" in problems and "REDIS_URL" in problems and "AI key" in problems
+    assert "TURNSTILE_SECRET_KEY is empty" in problems and "ALLOWED_ORIGINS still lists localhost" in problems
     ready = Settings(app_env="production", database_url="postgresql://x", store="postgres", redis_url="redis://r",
-                     anthropic_api_key="k", agents=agents)
+                     anthropic_api_key="k", agents=agents, turnstile_secret="0x4AAA-secret",
+                     turnstile_site_key="0x4AAA-site", turnstile_hostnames=["app.ajarin.test"],
+                     allowed_origins=["https://app.ajarin.test"])
     assert ready.production_problems() == []
+    # Secret without a hostname, or Turnstile left off on purpose:
+    no_host = Settings(**{**ready.__dict__, "turnstile_hostnames": []})
+    assert any("TURNSTILE_HOSTNAMES" in p for p in no_host.production_problems())
+    optional = Settings(**{**ready.__dict__, "turnstile_secret": "", "turnstile_site_key": "", "turnstile_optional": True})
+    assert optional.production_problems() == []
 
 
 @needs_db

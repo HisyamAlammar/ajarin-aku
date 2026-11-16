@@ -79,7 +79,7 @@ Sebelum memulai sesi mengajar, "Bobo lupa", mengunggah atau memetakan ulang mate
    Site key boleh terlihat publik (dikirim ke browser lewat `/api/config`); secret key tidak.
 3. Deploy ulang. `https://app.domainmu.id/api/health` harus menunjukkan `"turnstile": true`.
 
-Untuk pengembangan dan uji otomatis pakai kunci uji Cloudflare (berlaku di `localhost`): site key `1x00000000000000000000AA` dan secret `1x0000000000000000000000000000000AA` selalu lolos; `2x00000000000000000000AB` dan `2x0000000000000000000000000000000AA` selalu gagal. Kosongkan `TURNSTILE_HOSTNAMES` dengan kunci uji. Dengan `APP_ENV=production`, API menolak start kalau secret yang dipasang adalah kunci uji.
+Untuk pengembangan dan uji otomatis pakai kunci uji Cloudflare (berlaku di `localhost`): site key `1x00000000000000000000AA` dan secret `1x0000000000000000000000000000000AA` selalu lolos; `2x00000000000000000000AB` dan `2x0000000000000000000000000000000AA` selalu gagal. Kosongkan `TURNSTILE_HOSTNAMES` dengan kunci uji. Dengan `APP_ENV=production`, API menolak start kalau secret yang dipasang adalah kunci uji, kalau Turnstile kosong (kecuali `TURNSTILE_OPTIONAL=1`, artinya kamu menerima risikonya untuk sementara), kalau `TURNSTILE_HOSTNAMES` kosong, atau kalau `ALLOWED_ORIGINS` masih berisi localhost. Isi `ALLOWED_ORIGINS=https://app.domainmu.id`.
 
 Yang terjadi kalau gagal: token kosong atau ditolak → API menjawab 403 dan web app meminta pemeriksaan ulang sekali; Cloudflare tidak bisa dihubungi → 503 "coba lagi sebentar lagi" (API tidak memberi jalan gratis). Token hanya berlaku sekali dan 5 menit; API juga mencatat token yang sudah dipakai di Redis.
 

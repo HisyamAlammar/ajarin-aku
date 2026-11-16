@@ -32,7 +32,7 @@ async def lifespan(_app: FastAPI):
         if not await store.ping():
             raise RuntimeError("cannot reach the database at DATABASE_URL")
         if not turnstile.enabled():
-            log.warning("TURNSTILE_SECRET_KEY is empty: expensive actions are protected by rate limits only")
+            log.warning("TURNSTILE_OPTIONAL=1: expensive actions are protected by rate limits only")
     log.info("store=%s agents=%s turnstile=%s", settings.store, llm.describe(), turnstile.enabled())
     yield
     await store.close()

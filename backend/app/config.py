@@ -100,6 +100,8 @@ class Settings:
     # Hostnames the widget may run on, e.g. app.ajarinaku.id. Empty = not checked (Cloudflare test keys
     # always answer example.com).
     turnstile_hostnames: list[str] = field(default_factory=lambda: _list(_env("TURNSTILE_HOSTNAMES")))
+    # Production refuses to start without Turnstile unless this is set to 1 (e.g. until the Cloudflare keys exist).
+    turnstile_optional: bool = field(default_factory=lambda: _env("TURNSTILE_OPTIONAL") == "1")
 
     allowed_origins: list[str] = field(
         default_factory=lambda: _list(_env("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"))
@@ -127,6 +129,15 @@ class Settings:
             problems.append("REDIS_URL is empty (needed for rate limits)")
         if not (self.anthropic_api_key or self.gemini_api_key or (self.openai_api_key and self.openai_model)):
             problems.append("no AI key is set (ANTHROPIC_API_KEY, GEMINI_API_KEY or OPENAI_API_KEY + OPENAI_MODEL)")
+        if not self.turnstile_secret and not self.turnstile_optional:
+            problems.append("TURNSTILE_SECRET_KEY is empty: bots could start sessions and uploads with only the rate "
+                            "limits in the way (set the keys, see deploy/CLOUDFLARE.md; TURNSTILE_OPTIONAL=1 accepts the risk)")
+        if self.turnstile_secret and not self.turnstile_hostnames:
+            problems.append("TURNSTILE_HOSTNAMES is empty: set the hostname of the web app, so tokens made on other "
+                            "sites are refused")
+        if any("localhost" in o or "127.0.0.1" in o for o in self.allowed_origins):
+            problems.append("ALLOWED_ORIGINS still lists localhost: set it to the web app's origin, "
+                            "e.g. https://app.example.id")
         if self.turnstile_secret.startswith(("1x0000", "2x0000", "3x0000")):
             problems.append("TURNSTILE_SECRET_KEY is a Cloudflare test key, which lets every bot through")
         if bool(self.turnstile_secret) != bool(self.turnstile_site_key):

@@ -328,7 +328,7 @@ def test_a_chapter_keeps_at_most_30_map_versions_and_only_approves_with_a_map():
 
 @needs_redis
 def test_saving_and_approving_maps_is_rate_limited(monkeypatch):
-    monkeypatch.setattr(ratelimit, "settings", Settings(redis_url=REDIS, rate_edits_per_hour=3, rate_ip_factor=50))
+    monkeypatch.setattr(ratelimit, "settings", Settings(redis_url=REDIS, rate_edits_per_hour=4, rate_ip_factor=50))
     monkeypatch.setattr(ratelimit, "_client", None)
     with TestClient(app, client=(f"203.0.113.{uuid.uuid4().int % 250}", 50000)) as c:
         h = browser()
@@ -336,7 +336,7 @@ def test_saving_and_approving_maps_is_rate_limited(monkeypatch):
         text = {"text": "Limit fungsi adalah nilai yang didekati f(x) ketika x mendekati titik c. " * 8}
         c.post(f"/api/chapters/{pid}/material", data=text, headers=h)
         mp = c.get(f"/api/chapters/{pid}", headers=h).json()["chapter"]["map"]
-        codes = [c.put(f"/api/chapters/{pid}/map", json={"map": mp}, headers=h).status_code for _ in range(4)]
+        codes = [c.put(f"/api/chapters/{pid}/map", json={"map": mp}, headers=h).status_code for _ in range(4)]  # creating the project was the 1st edit
         assert codes == [200, 200, 200, 429]
         assert c.post(f"/api/chapters/{pid}/map/approve", json={}, headers=h).status_code == 429
 
