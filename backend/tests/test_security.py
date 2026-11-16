@@ -178,3 +178,28 @@ def test_production_refuses_cloudflare_test_keys():
     assert any("test key" in p for p in s.production_problems())
     half = Settings(turnstile_secret="0x4AAA-secret", turnstile_site_key="")
     assert any("TURNSTILE_SITE_KEY" in p for p in half.production_problems())
+
+
+# ---------------------------------------------------------------- sessions belong to the browser that started them
+def test_a_session_link_is_not_enough_to_read_or_play_it():
+    start = {"topic_id": "binary-search", "confidence": 4}
+    with TestClient(app) as client:
+        mine, other = browser(), browser()
+        sid = client.post("/api/sessions", json=start, headers=mine).json()["state"]["id"]
+        say = {"text": "Binary search membagi dua daftar yang sudah urut."}
+        assert client.post(f"/api/sessions/{sid}/turns", json=say, headers=mine).status_code == 200
+        for method, path, body in [
+            ("get", f"/api/sessions/{sid}", None),
+            ("get", f"/api/sessions/{sid}/report", None),
+            ("get", f"/api/sessions/{sid}/transfer-question", None),
+            ("post", f"/api/sessions/{sid}/turns", say),
+            ("post", f"/api/sessions/{sid}/transfer", {"answer": 0}),
+            ("post", f"/api/sessions/{sid}/review/finish", None),
+        ]:
+            r = getattr(client, method)(path, headers=other, **({"json": body} if body else {}))
+            assert r.status_code == 404, (path, r.status_code)       # same answer as a session that does not exist
+            assert client.get(f"/api/sessions/{sid}", headers=mine).status_code == 200
+        # No browser id at all is refused outright.
+        assert client.get(f"/api/sessions/{sid}").status_code == 400
+        # Nothing the stranger tried changed the session.
+        assert client.get(f"/api/sessions/{sid}", headers=mine).json()["state"]["turns"] == 1

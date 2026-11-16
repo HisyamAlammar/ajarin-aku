@@ -40,7 +40,7 @@ def apply(agent: str, spec: str | None) -> None:
 
 async def run_case(orchestrator, MemoryStore, case: dict) -> tuple[bool, list[str], int, int, list[dict]]:
     store = MemoryStore()
-    state = await orchestrator.start(store, case.get("topic", "binary-search"), 4)
+    state = await orchestrator.start(store, case.get("topic", "binary-search"), 4, owner="eval-runner-aaaaaaaa")
     problems, leaks, turns = [], 0, 0
     out = None
     for text in case["turns"]:

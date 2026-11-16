@@ -102,9 +102,10 @@ def mood_for(before: dict[str, str], state: SessionState, result: EvaluationResu
     return "confused" if all(v.verdict == "not_addressed" for v in result.verdicts) else "neutral"
 
 
-async def start(store: Store, topic_id: str, confidence: int) -> SessionState:
+async def start(store: Store, topic_id: str, confidence: int, *, owner: str) -> SessionState:
     topic = get_topic(topic_id)
     state = new_state(topic, confidence)
+    state.owner = owner
     await store.create(state)
     return state
 

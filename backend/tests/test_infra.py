@@ -37,7 +37,7 @@ async def pg():
 
 @needs_db
 async def test_postgres_session_roundtrip_and_turn_log(pg):
-    state = await orchestrator.start(pg, "binary-search", 5)
+    state = await orchestrator.start(pg, "binary-search", 5, owner="test-owner-aaaaaaaa")
     out = await orchestrator.run_turn(pg, state.id, "Binary search hanya bisa dipakai kalau array sudah terurut.")
     assert out.state.status["sorted"] == "understood"
     again = await pg.get(state.id)
@@ -49,7 +49,7 @@ async def test_postgres_session_roundtrip_and_turn_log(pg):
 
 @needs_db
 async def test_postgres_refuses_stale_save(pg):
-    state = await orchestrator.start(pg, "binary-search", 5)
+    state = await orchestrator.start(pg, "binary-search", 5, owner="test-owner-aaaaaaaa")
     first = await pg.get(state.id)
     second = await pg.get(state.id)
     await pg.save(first, expected_version=0)

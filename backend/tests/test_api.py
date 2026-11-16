@@ -16,7 +16,8 @@ from app import llm, orchestrator  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import ConceptVerdict, EvaluationResult  # noqa: E402
 
-client = TestClient(app)
+ME = {"X-Ajarin-Client": "test-owner-aaaaaaaa"}
+client = TestClient(app, headers=ME)
 
 
 def start(confidence=6):
@@ -130,7 +131,7 @@ async def test_online_path_runs_agents_in_parallel_and_cleans_output():
     try:
         from app.main import store
 
-        state = await orchestrator.start(store, "binary-search", 4)
+        state = await orchestrator.start(store, "binary-search", 4, owner="test-owner-aaaaaaaa")
         out = await orchestrator.run_turn(store, state.id, "Kita mulai dari tengah array.")
     finally:
         llm.reset()
@@ -159,7 +160,7 @@ async def test_failing_agents_fall_back_to_offline_rules():
     try:
         from app.main import store
 
-        state = await orchestrator.start(store, "binary-search", 4)
+        state = await orchestrator.start(store, "binary-search", 4, owner="test-owner-aaaaaaaa")
         out = await orchestrator.run_turn(store, state.id, "Kita mulai dari tengah array.")
     finally:
         llm.reset()

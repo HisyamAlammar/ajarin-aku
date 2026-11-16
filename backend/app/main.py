@@ -10,8 +10,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import files, llm, orchestrator, ratelimit, turnstile
 from .api_projects import router as projects_router
 from .config import settings
-from .deps import store
-from .models import CreateSessionIn, TransferIn, TurnIn, TurnOut, public
+from .deps import owner, store
+from .models import CreateSessionIn, SessionState, TransferIn, TurnIn, TurnOut, public
 from .projects import review_plan
 from .report import build_report
 from .store import Conflict
@@ -48,6 +48,16 @@ app.add_middleware(
     expose_headers=["X-Human-Check", "Retry-After"],
 )
 app.include_router(projects_router)
+
+
+async def mine(session_id: str, who: str = Depends(owner)) -> SessionState:
+    """Session routes only work for the browser that started the session. A session id appears in the address bar
+    (#/sesi/<id>), so knowing it must not be enough to read the transcript or answer for the student.
+    Another owner gets the same 404 as a session that does not exist."""
+    state = await store.get(session_id)
+    if state is None or state.owner != who:
+        raise _not_found(session_id)
+    return state
 
 
 def _not_found(session_id: str) -> HTTPException:
@@ -91,15 +101,16 @@ async def topics():
 
 
 @app.post("/api/sessions", dependencies=[Depends(ratelimit.limit_sessions), Depends(turnstile.human("start_session"))])
-async def create_session(body: CreateSessionIn):
+async def create_session(body: CreateSessionIn, who: str = Depends(owner)):
     try:
-        state = await orchestrator.start(store, body.topic_id, body.confidence)
+        state = await orchestrator.start(store, body.topic_id, body.confidence, owner=who)
     except KeyError:
         raise HTTPException(404, f"Topik {body.topic_id} tidak ada.")
     return {"state": public(state), "opening": state.history[0].text, "offline": llm.is_offline("evaluator")}
 
 
-@app.post("/api/sessions/{session_id}/turns", response_model=TurnOut, dependencies=[Depends(ratelimit.limit_turns)])
+@app.post("/api/sessions/{session_id}/turns", response_model=TurnOut,
+          dependencies=[Depends(ratelimit.limit_turns), Depends(mine)])
 async def turn(session_id: str, body: TurnIn):
     try:
         return await orchestrator.run_turn(store, session_id, body.text.strip())
@@ -111,7 +122,7 @@ async def turn(session_id: str, body: TurnIn):
         raise HTTPException(409, "Sesi sedang diperbarui dari tempat lain. Coba kirim lagi.")
 
 
-@app.post("/api/sessions/{session_id}/transfer")
+@app.post("/api/sessions/{session_id}/transfer", dependencies=[Depends(mine)])
 async def transfer(session_id: str, body: TransferIn):
     try:
         return await orchestrator.answer_transfer(store, session_id, body.answer)
@@ -123,7 +134,7 @@ async def transfer(session_id: str, body: TransferIn):
         raise HTTPException(409, "Sesi sedang diperbarui dari tempat lain. Coba lagi.")
 
 
-@app.post("/api/sessions/{session_id}/review/finish")
+@app.post("/api/sessions/{session_id}/review/finish", dependencies=[Depends(mine)])
 async def finish_review(session_id: str):
     """End a 'Bobo lupa' reminder. It succeeds when every concept it asked about is understood again."""
     try:
@@ -138,11 +149,8 @@ async def finish_review(session_id: str):
 
 
 @app.get("/api/sessions/{session_id}")
-async def get_session(session_id: str):
+async def get_session(state: SessionState = Depends(mine)):
     """Everything the teaching page needs to resume after a reload."""
-    state = await store.get(session_id)
-    if state is None:
-        raise _not_found(session_id)
     return {
         "state": public(state),
         "topic": orchestrator.public_topic(orchestrator.topic_of(state)),
@@ -156,10 +164,7 @@ async def get_session(session_id: str):
 
 
 @app.get("/api/sessions/{session_id}/transfer-question")
-async def transfer_question(session_id: str):
-    state = await store.get(session_id)
-    if state is None:
-        raise _not_found(session_id)
+async def transfer_question(state: SessionState = Depends(mine)):
     t = orchestrator.topic_of(state)["transfer"]
     out = {"kind": t.get("kind", "trace"), "question": t["question"], "options": t["options"]}
     for key in ("array", "target"):
@@ -169,10 +174,7 @@ async def transfer_question(session_id: str):
 
 
 @app.get("/api/sessions/{session_id}/report")
-async def report(session_id: str):
-    state = await store.get(session_id)
-    if state is None:
-        raise _not_found(session_id)
+async def report(state: SessionState = Depends(mine)):
     if state.kind == "review":
         return await _review_report(state)
     rep = build_report(orchestrator.topic_of(state), state)

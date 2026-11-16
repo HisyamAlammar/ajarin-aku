@@ -78,12 +78,15 @@ jobs:
             sleep 3
           done
           echo "$body" | python3 -c 'import json,sys; h=json.load(sys.stdin); assert h["db"] is True and h["redis"] is True and h["store"] == "postgres", h'
-      - name: One teaching turn end to end
+      - name: One teaching turn end to end, and another browser cannot touch the session
         run: |
-          sid=$(curl -fsSk -X POST https://localhost/api/sessions -H 'content-type: application/json' \
+          me='X-Ajarin-Client: ci-owner-browser-xxxxxxxx'
+          sid=$(curl -fsSk -X POST https://localhost/api/sessions -H 'content-type: application/json' -H "$me" \
                  -d '{"topic_id":"binary-search","confidence":5}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"]["id"])')
-          curl -fsSk -X POST "https://localhost/api/sessions/$sid/turns" -H 'content-type: application/json' \
+          curl -fsSk -X POST "https://localhost/api/sessions/$sid/turns" -H 'content-type: application/json' -H "$me" \
                -d '{"text":"Binary search hanya bisa dipakai kalau array sudah terurut."}'
+          code=$(curl -sk -o /dev/null -w '%{http_code}' "https://localhost/api/sessions/$sid" -H 'X-Ajarin-Client: ci-stranger-browser-xxxxxx')
+          [ "$code" = "404" ] || { echo "a stranger got $code"; exit 1; }
           curl -fsSk https://localhost/ | grep -qi '<div id="root"' && echo "web app served"
       - name: Security headers, and a faked X-Forwarded-For does not dodge the rate limit
         run: |
