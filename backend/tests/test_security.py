@@ -25,6 +25,12 @@ def browser() -> dict:
     return {"X-Ajarin-Client": uuid.uuid4().hex}
 
 
+def fresh_ip() -> str:
+    """Rate-limit counters live an hour in Redis, so every test needs an address nobody used in earlier runs."""
+    n = uuid.uuid4().int
+    return f"100.{(n >> 16) % 256}.{(n >> 8) % 256}.{n % 254 + 1}"
+
+
 # ---------------------------------------------------------------- rate limits
 def test_ipv6_is_counted_per_64_and_ipv4_as_is():
     assert ratelimit.ip_key("2001:db8:1:2:aaaa::1") == ratelimit.ip_key("2001:db8:1:2:ffff::9") == "2001:db8:1:2::/64"
@@ -45,7 +51,7 @@ def limits(monkeypatch):
 
 @needs_redis
 def test_each_browser_has_its_own_quota_under_a_shared_ip_ceiling(limits):
-    ip = f"198.51.100.{uuid.uuid4().int % 250}"
+    ip = fresh_ip()
     start = {"topic_id": "binary-search", "confidence": 4}
     with TestClient(app, client=(ip, 50000)) as client:
         a, b = browser(), browser()
@@ -57,7 +63,7 @@ def test_each_browser_has_its_own_quota_under_a_shared_ip_ceiling(limits):
         r = client.post("/api/sessions", json=start, headers=browser())
         assert r.status_code == 429 and "Retry-After" in r.headers
     # Another address is not affected.
-    with TestClient(app, client=(f"192.0.2.{uuid.uuid4().int % 250}", 50000)) as other:
+    with TestClient(app, client=(fresh_ip(), 50000)) as other:
         assert other.post("/api/sessions", json=start, headers=browser()).status_code == 200
 
 
@@ -67,7 +73,7 @@ def test_material_uploads_are_rate_limited(monkeypatch):
     monkeypatch.setattr(ratelimit, "_client", None)
     h = browser()
     text = {"text": "Limit fungsi adalah nilai yang didekati f(x) ketika x mendekati suatu titik. " * 8}
-    with TestClient(app, client=(f"203.0.113.{uuid.uuid4().int % 250}", 50000)) as client:
+    with TestClient(app, client=(fresh_ip(), 50000)) as client:
         project = client.post("/api/projects", json={"title": "Kalkulus", "chapters": ["Limit"]}, headers=h).json()
         cid = project["chapters"][0]["id"]
         assert client.post(f"/api/chapters/{cid}/material", data=text, headers=h).status_code == 202
@@ -330,7 +336,7 @@ def test_a_chapter_keeps_at_most_30_map_versions_and_only_approves_with_a_map():
 def test_saving_and_approving_maps_is_rate_limited(monkeypatch):
     monkeypatch.setattr(ratelimit, "settings", Settings(redis_url=REDIS, rate_edits_per_hour=4, rate_ip_factor=50))
     monkeypatch.setattr(ratelimit, "_client", None)
-    with TestClient(app, client=(f"203.0.113.{uuid.uuid4().int % 250}", 50000)) as c:
+    with TestClient(app, client=(fresh_ip(), 50000)) as c:
         h = browser()
         pid = c.post("/api/projects", json={"title": "K", "chapters": ["Limit"]}, headers=h).json()["chapters"][0]["id"]
         text = {"text": "Limit fungsi adalah nilai yang didekati f(x) ketika x mendekati titik c. " * 8}
@@ -375,3 +381,19 @@ def test_pdf_parsing_runs_in_a_thread(monkeypatch):
                              headers=PROJECT_ME)
     assert r.status_code == 202, r.text
     assert seen == {"on_event_loop": False}
+
+
+# ---------------------------------------------------------------- the browser id is never stored
+def test_only_a_hash_of_the_browser_id_is_stored():
+    from app.identity import owner_of
+    raw = "raw-browser-id-" + uuid.uuid4().hex[:16]
+    with TestClient(app) as c:
+        pid = c.post("/api/projects", json={"title": "Rahasia", "chapters": ["a"]}, headers={"X-Ajarin-Client": raw}).json()["project"]["id"]
+        sid = c.post("/api/sessions", json={"topic_id": "binary-search", "confidence": 4}, headers={"X-Ajarin-Client": raw}).json()["state"]["id"]
+
+        async def stored():
+            return (await app_store.get_project(pid)).owner, (await app_store.get(sid)).owner
+        project_owner, session_owner = asyncio.run(stored())
+    assert project_owner == session_owner == owner_of(raw)
+    assert raw not in project_owner and project_owner.startswith("b_") and len(project_owner) == 42
+    assert owner_of("short") is None and owner_of("") is None and owner_of("bad id with spaces!!") is None

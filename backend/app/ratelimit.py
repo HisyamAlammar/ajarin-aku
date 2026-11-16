@@ -8,16 +8,15 @@ from __future__ import annotations
 
 import ipaddress
 import logging
-import re
 import time
 
 from fastapi import HTTPException, Request
 
 from .config import settings
+from .identity import owner_of
 
 log = logging.getLogger("ajarin.ratelimit")
 _client = None
-_CLIENT = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 
 
 def client():
@@ -89,8 +88,7 @@ async def hit(bucket: str, key: str, limit: int, window_seconds: int) -> None:
 
 
 def _browser(request: Request) -> str | None:
-    cid = request.headers.get("x-ajarin-client", "")
-    return cid if _CLIENT.match(cid) else None
+    return owner_of(request.headers.get("x-ajarin-client", ""))  # hashed: Redis keys never hold the raw id
 
 
 async def _limit(request: Request, bucket: str, per_browser: int, window_seconds: int) -> None:

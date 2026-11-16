@@ -50,4 +50,17 @@ header {
 	-Server
 }
 
-log
+# The access log keeps no secrets: the browser id works like a password until login exists, and a Turnstile
+# token is a one-time proof. Cookies and Authorization are removed too, in case login adds them later.
+log {
+	format filter {
+		wrap json
+		fields {
+			request>headers>X-Ajarin-Client delete
+			request>headers>X-Turnstile-Token delete
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			resp_headers>Set-Cookie delete
+		}
+	}
+}
