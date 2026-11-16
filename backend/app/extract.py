@@ -133,10 +133,11 @@ def to_material_map(ex: ExtractedMap, generated_by: str, fallback_title: str) ->
     for i, c in enumerate(ex.concepts[:MAX_CONCEPTS], 1):
         label = c.label.strip()[:120] or f"Konsep {i}"
         concepts.append(MapConcept(
-            id=f"k{i}", label=label, short=(c.short.strip() or label)[:40], explanation=c.explanation.strip(),
+            id=f"k{i}", label=label, short=(c.short.strip() or label)[:40], explanation=c.explanation.strip()[:2000],
             criterion=(c.criterion.strip() or f"Menjelaskan {label} dengan kata-kata sendiri.")[:600],
-            keywords=[k.strip().lower() for k in c.keywords if k.strip()][:8],
-            sources=[MapSource(page=max(0, s.page), quote=s.quote.strip()) for s in c.sources if s.quote.strip()][:3],
+            keywords=[k.strip().lower()[:60] for k in c.keywords if k.strip()][:8],
+            sources=[MapSource(page=min(max(0, s.page), 100000), quote=s.quote.strip()[:400])
+                     for s in c.sources if s.quote.strip()][:3],
         ))
     if not concepts:
         raise LLMError("the map has no concepts")
@@ -145,14 +146,16 @@ def to_material_map(ex: ExtractedMap, generated_by: str, fallback_title: str) ->
         idx = m.concept_index if 0 <= m.concept_index < len(concepts) else 0
         if m.belief.strip() and m.probe.strip():
             misconceptions.append(MapMisconception(concept_id=concepts[idx].id, belief=m.belief.strip()[:400],
-                                                   why_common=m.why_common.strip(), probe=m.probe.strip()[:400]))
+                                                   why_common=m.why_common.strip()[:600], probe=m.probe.strip()[:400]))
     t = ex.transfer
-    options = [o.strip() for o in t.options if o.strip()][:6]
+    options = [o.strip()[:300] for o in t.options if o.strip()][:6]
     if len(options) < 2:
         raise LLMError("the transfer question needs at least two options")
-    transfer = TransferQuestion(question=t.question.strip(), options=options,
-                                answer=t.answer if 0 <= t.answer < len(options) else 0, explanation=t.explanation.strip())
-    return MaterialMap(title=ex.title.strip() or fallback_title, summary=ex.summary.strip(), concepts=concepts,
+    transfer = TransferQuestion(question=t.question.strip()[:1000], options=options,
+                                answer=t.answer if 0 <= t.answer < len(options) else 0,
+                                explanation=t.explanation.strip()[:1000])
+    return MaterialMap(title=(ex.title.strip() or fallback_title)[:200], summary=ex.summary.strip()[:2000],
+                       concepts=concepts,
                        misconceptions=misconceptions, transfer=transfer, generated_by=generated_by)
 
 
@@ -239,7 +242,7 @@ def offline_map(material: Material, chapter_title: str) -> MaterialMap:
         concepts.append(MapConcept(
             id=f"k{i}", label=label, short=" ".join(label.split()[:2])[:40], explanation=_clip_words(first, 30),
             criterion=f"Kamu bisa menjelaskan {label.lower()} dengan kata-katamu sendiri, sesuai materi.",
-            keywords=_keywords(heading + " " + body), sources=[MapSource(page=page_no, quote=_clip_words(first))],
+            keywords=_keywords(heading + " " + body), sources=[MapSource(page=page_no, quote=_clip_words(first)[:400])],
         ))
 
     a, b = concepts[0], concepts[1] if len(concepts) > 1 else concepts[0]

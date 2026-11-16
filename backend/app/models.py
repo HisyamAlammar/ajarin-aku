@@ -4,7 +4,9 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints
 
 Status = Literal["unknown", "partial", "understood", "misconception"]
 Verdict = Literal["correct", "partial", "incorrect", "not_addressed"]
@@ -68,43 +70,54 @@ class ExtractedMap(BaseModel):
     transfer: ExtractedTransfer
 
 
+# Every field of a map has a ceiling. A student edits the map and the API stores every approved version, so
+# without ceilings one browser could fill the database and make every later view of the chapter heavy
+# (and, since approved maps feed the Evaluator prompt, push prompts to the model's context limit).
+# A map at the ceiling is about 70 KB.
+Short = Annotated[str, StringConstraints(max_length=60)]
+Option = Annotated[str, StringConstraints(max_length=300)]
+MAX_MAP_VERSIONS = 30
+
+
 class MapSource(Source):
+    page: int = Field(ge=0, le=100000, description="Page number from the [hal. N] marker; 0 for pasted text.")
+    quote: str = Field(max_length=400, description="Words copied exactly from the material.")
     verified: bool = False  # True when the quote was found word for word in the uploaded material
 
 
 class MapConcept(BaseModel):
-    id: str
+    id: str = Field(max_length=20)
     label: str = Field(min_length=1, max_length=120)
     short: str = Field(min_length=1, max_length=40)
-    explanation: str = ""
+    explanation: str = Field(default="", max_length=2000)
     criterion: str = Field(min_length=1, max_length=600)
-    keywords: list[str] = Field(default_factory=list)
-    sources: list[MapSource] = Field(default_factory=list)
+    keywords: list[Short] = Field(default_factory=list, max_length=12)
+    sources: list[MapSource] = Field(default_factory=list, max_length=6)
 
 
 class MapMisconception(BaseModel):
-    concept_id: str
+    concept_id: str = Field(max_length=20)
     belief: str = Field(min_length=1, max_length=400)
-    why_common: str = ""
+    why_common: str = Field(default="", max_length=600)
     probe: str = Field(min_length=1, max_length=400)
 
 
 class TransferQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
-    options: list[str] = Field(min_length=2, max_length=6)
+    options: list[Option] = Field(min_length=2, max_length=6)
     answer: int = Field(ge=0)
-    explanation: str = ""
+    explanation: str = Field(default="", max_length=1000)
 
 
 class MaterialMap(BaseModel):
-    title: str
-    summary: str = ""
+    title: str = Field(max_length=200)
+    summary: str = Field(default="", max_length=2000)
     concepts: list[MapConcept] = Field(min_length=1, max_length=12)
-    misconceptions: list[MapMisconception] = Field(default_factory=list)
-    chosen_misconception: int = 0
+    misconceptions: list[MapMisconception] = Field(default_factory=list, max_length=6)
+    chosen_misconception: int = Field(default=0, ge=0, le=5)
     transfer: TransferQuestion
-    generated_by: str = ""  # provider label, or "offline" for the rule-based map
-    warnings: list[str] = Field(default_factory=list)
+    generated_by: str = Field(default="", max_length=60)  # provider label, or "offline" for the rule-based map
+    warnings: list[Option] = Field(default_factory=list, max_length=10)
 
 
 # ---------- Projects (a course) and chapters (one material each) ----------

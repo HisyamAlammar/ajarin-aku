@@ -4,7 +4,8 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import files, llm, orchestrator, ratelimit, turnstile
@@ -62,6 +63,21 @@ async def mine(session_id: str, who: str = Depends(owner)) -> SessionState:
 
 def _not_found(session_id: str) -> HTTPException:
     return HTTPException(404, f"Sesi {session_id} tidak ditemukan.")
+
+
+JSON_BODY_LIMIT = 1_000_000  # bytes; only PDF/text uploads (.../material) may be bigger, and they have their own cap
+
+
+@app.middleware("http")
+async def limit_json_bodies(request: Request, call_next):
+    """Refuse oversized bodies before rate limits, Turnstile or owner checks spend any work on them.
+    Caddy enforces the same limits in production; this covers running without it. A body sent without
+    a Content-Length (chunked) is left to Caddy."""
+    if request.method in ("POST", "PUT", "PATCH") and not request.url.path.endswith("/material"):
+        size = request.headers.get("content-length", "")
+        if size.isdigit() and int(size) > JSON_BODY_LIMIT:
+            return JSONResponse({"detail": "Isian terlalu besar."}, status_code=413)
+    return await call_next(request)
 
 
 @app.get("/api/health")

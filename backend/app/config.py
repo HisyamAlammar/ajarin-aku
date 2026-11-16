@@ -90,6 +90,7 @@ class Settings:
     rate_turns_per_minute: int = field(default_factory=lambda: int(_env("RATE_TURNS_PER_MINUTE", "20") or 0))
     rate_sessions_per_hour: int = field(default_factory=lambda: int(_env("RATE_SESSIONS_PER_HOUR", "30") or 0))
     rate_uploads_per_hour: int = field(default_factory=lambda: int(_env("RATE_UPLOADS_PER_HOUR", "20") or 0))
+    rate_edits_per_hour: int = field(default_factory=lambda: int(_env("RATE_EDITS_PER_HOUR", "120") or 0))
     # The per-IP ceiling is this many times the per-browser limit: a class on campus Wi-Fi shares one address.
     rate_ip_factor: int = field(default_factory=lambda: max(1, int(_env("RATE_IP_FACTOR", "6") or 1)))
 

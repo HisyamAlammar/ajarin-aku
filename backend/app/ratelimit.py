@@ -110,6 +110,11 @@ async def limit_sessions(request: Request) -> None:
     await _limit(request, "session", settings.rate_sessions_per_hour, 3600)
 
 
+async def limit_edits(request: Request) -> None:
+    """Saving and approving concept maps: each save writes up to ~70 KB, each approval keeps a version forever."""
+    await _limit(request, "edit", settings.rate_edits_per_hour, 3600)
+
+
 async def limit_uploads(request: Request) -> None:
     """Material uploads and re-mapping: each one runs the Extractor over the whole material."""
     await _limit(request, "upload", settings.rate_uploads_per_hour, 3600)

@@ -2,8 +2,17 @@
 encode zstd gzip
 
 # PDF uploads are capped at 20 MB in the API; refuse anything bigger before it reaches Python.
-request_body /api/* {
+# Every other request body (JSON) is small; a concept map at its field limits is about 70 KB.
+@upload path_regexp ^/api/chapters/[^/]+/material$
+request_body @upload {
 	max_size 21MB
+}
+@small {
+	path /api/*
+	not path_regexp ^/api/chapters/[^/]+/material$
+}
+request_body @small {
+	max_size 1MB
 }
 
 handle /api/* {

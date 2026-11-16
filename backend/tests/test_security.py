@@ -273,3 +273,80 @@ def test_transfer_waits_for_a_turn_in_flight():
         assert (await orchestrator.answer_transfer(app_store, state.id, 0))["answer"] is not None
 
     asyncio.run(scenario())
+
+
+# ---------------------------------------------------------------- concept maps have ceilings
+from test_projects import ME as PROJECT_ME  # noqa: E402
+from test_projects import client as projects_client  # noqa: E402
+from test_projects import new_project, upload_text  # noqa: E402
+
+
+def _mapped_chapter():
+    cid = new_project(["Limit"])["chapters"][0]["id"]
+    return cid, upload_text(cid)["chapter"]["map"]
+
+
+def test_oversized_map_fields_are_refused_before_anything_is_stored():
+    cid, mp = _mapped_chapter()
+    put = lambda m: projects_client.put(f"/api/chapters/{cid}/map", json={"map": m}, headers=PROJECT_ME)  # noqa: E731
+    assert put(mp).status_code == 200
+
+    def broken(change):
+        m = {**mp, "concepts": [dict(c) for c in mp["concepts"]], "transfer": dict(mp["transfer"])}
+        change(m)
+        return put(m).status_code
+
+    assert broken(lambda m: m["concepts"][0].update(explanation="x" * 2001)) == 422
+    assert broken(lambda m: m["concepts"][0].update(keywords=["kata"] * 13)) == 422
+    assert broken(lambda m: m["concepts"][0].update(keywords=["k" * 61])) == 422
+    assert broken(lambda m: m["concepts"][0].update(sources=[{"page": 1, "quote": "q"}] * 7)) == 422
+    assert broken(lambda m: m["concepts"][0].update(sources=[{"page": 1, "quote": "q" * 401}])) == 422
+    assert broken(lambda m: m.update(summary="s" * 2001)) == 422
+    assert broken(lambda m: m.update(title="t" * 201)) == 422
+    assert broken(lambda m: m.update(warnings=["w"] * 11)) == 422
+    assert broken(lambda m: m.update(misconceptions=[mp["misconceptions"][0]] * 7)) == 422
+    assert broken(lambda m: m["transfer"].update(explanation="e" * 1001)) == 422
+    assert broken(lambda m: m["transfer"].update(options=["o" * 301, "b"])) == 422
+    assert broken(lambda m: m["concepts"][0].update(id="k" * 21)) == 422
+    # A map at the ceilings is still accepted: ordinary editing never meets these limits.
+    fat = {**mp, "concepts": [dict(c, explanation="x" * 2000, keywords=["k" * 60] * 12) for c in mp["concepts"]]}
+    assert put(fat).status_code == 200
+
+
+def test_a_chapter_keeps_at_most_30_map_versions_and_only_approves_with_a_map():
+    cid, mp = _mapped_chapter()
+    approve = lambda: projects_client.post(f"/api/chapters/{cid}/map/approve", json={}, headers=PROJECT_ME)  # noqa: E731
+    assert [approve().status_code for _ in range(30)] == [200] * 30
+    r = approve()
+    assert r.status_code == 409 and "30 versi" in r.json()["detail"]
+    versions = projects_client.get(f"/api/chapters/{cid}", headers=PROJECT_ME).json()["versions"]
+    assert len(versions) == 30
+    # A chapter that has no map yet cannot be approved, whatever body is sent.
+    empty = new_project(["Kosong"])["chapters"][0]["id"]
+    assert projects_client.post(f"/api/chapters/{empty}/map/approve", json={"map": mp}, headers=PROJECT_ME).status_code == 409
+
+
+@needs_redis
+def test_saving_and_approving_maps_is_rate_limited(monkeypatch):
+    monkeypatch.setattr(ratelimit, "settings", Settings(redis_url=REDIS, rate_edits_per_hour=3, rate_ip_factor=50))
+    monkeypatch.setattr(ratelimit, "_client", None)
+    with TestClient(app, client=(f"203.0.113.{uuid.uuid4().int % 250}", 50000)) as c:
+        h = browser()
+        pid = c.post("/api/projects", json={"title": "K", "chapters": ["Limit"]}, headers=h).json()["chapters"][0]["id"]
+        text = {"text": "Limit fungsi adalah nilai yang didekati f(x) ketika x mendekati titik c. " * 8}
+        c.post(f"/api/chapters/{pid}/material", data=text, headers=h)
+        mp = c.get(f"/api/chapters/{pid}", headers=h).json()["chapter"]["map"]
+        codes = [c.put(f"/api/chapters/{pid}/map", json={"map": mp}, headers=h).status_code for _ in range(4)]
+        assert codes == [200, 200, 200, 429]
+        assert c.post(f"/api/chapters/{pid}/map/approve", json={}, headers=h).status_code == 429
+
+
+def test_oversized_json_bodies_are_refused_at_once():
+    with TestClient(app) as c:
+        h = {**browser(), "Content-Type": "application/json"}
+        big = '{"title": "' + "x" * 1_100_000 + '", "chapters": []}'
+        r = c.post("/api/projects", content=big, headers=h)
+        assert r.status_code == 413 and r.json()["detail"] == "Isian terlalu besar."
+        # Uploads keep their own, larger cap (checked in extract.py), so the middleware leaves them alone.
+        r = c.post("/api/chapters/abc/material", data={"text": "x" * 1_100_000}, headers=browser())
+        assert r.status_code != 413

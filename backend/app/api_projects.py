@@ -15,7 +15,7 @@ import logging
 
 from . import extract, files, orchestrator, ratelimit, turnstile
 from .deps import owner, store
-from .models import Chapter, MapVersion, MaterialMap, Project, now, public
+from .models import MAX_MAP_VERSIONS, Chapter, MapVersion, MaterialMap, Project, now, public
 from .projects import (MASTERED, chapter_card, learning, new_id, next_step, review_topic, session_summary, stats,
                        topic_from_map, validate_map)
 
@@ -318,7 +318,7 @@ async def material_file(chapter_id: str, who: str = Depends(owner)):
     return {"url": files.link(ch.material.file, ch.material.name), "expires_in": files.LINK_SECONDS}
 
 
-@router.put("/chapters/{chapter_id}/map")
+@router.put("/chapters/{chapter_id}/map", dependencies=[Depends(ratelimit.limit_edits)])
 async def save_map(chapter_id: str, body: MapIn, who: str = Depends(owner)):
     ch, p = await _chapter(chapter_id, who)
     if ch.status in ("empty", "mapping"):
@@ -333,9 +333,14 @@ async def save_map(chapter_id: str, body: MapIn, who: str = Depends(owner)):
     return view
 
 
-@router.post("/chapters/{chapter_id}/map/approve")
+@router.post("/chapters/{chapter_id}/map/approve", dependencies=[Depends(ratelimit.limit_edits)])
 async def approve_map(chapter_id: str, body: ApproveIn, who: str = Depends(owner)):
     ch, p = await _chapter(chapter_id, who)
+    if ch.status in ("empty", "mapping", "failed"):
+        raise HTTPException(409, "Belum ada peta untuk disetujui.")
+    if ch.map_version >= MAX_MAP_VERSIONS:
+        raise HTTPException(409, f"Satu bab menyimpan paling banyak {MAX_MAP_VERSIONS} versi peta. "
+                                 "Buat bab baru kalau materinya berubah banyak.")
     mp = await _checked(ch, body.map) if body.map else ch.map
     if mp is None:
         raise HTTPException(409, "Belum ada peta untuk disetujui.")
