@@ -11,6 +11,7 @@ import re
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
+import asyncio
 import logging
 
 from . import extract, files, orchestrator, ratelimit, turnstile
@@ -279,7 +280,9 @@ async def upload_material(chapter_id: str, tasks: BackgroundTasks, who: str = De
         data = b""
         if file is not None:
             data = await file.read(extract.MAX_BYTES + 1)
-            material = extract.read_pdf(data, (file.filename or "materi.pdf")[:120])
+            # pypdf is pure Python and can take seconds on a 150-page file: parse in a thread so that
+            # one upload does not freeze every other request on the event loop.
+            material = await asyncio.to_thread(extract.read_pdf, data, (file.filename or "materi.pdf")[:120])
         elif text:
             material = extract.read_text(text, (name or "Teks yang ditempel")[:120])
         else:

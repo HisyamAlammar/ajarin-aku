@@ -350,3 +350,28 @@ def test_oversized_json_bodies_are_refused_at_once():
         # Uploads keep their own, larger cap (checked in extract.py), so the middleware leaves them alone.
         r = c.post("/api/chapters/abc/material", data={"text": "x" * 1_100_000}, headers=browser())
         assert r.status_code != 413
+
+
+# ---------------------------------------------------------------- PDF parsing must not block the event loop
+def test_pdf_parsing_runs_in_a_thread(monkeypatch):
+    from app import extract
+    seen = {}
+    real = extract.read_pdf
+
+    def spy(data, name):
+        try:
+            asyncio.get_running_loop()
+            seen["on_event_loop"] = True    # the parser would block every other request
+        except RuntimeError:
+            seen["on_event_loop"] = False   # a worker thread has no running loop
+        return real(data, name)
+
+    monkeypatch.setattr(extract, "read_pdf", spy)
+    from test_projects import make_pdf
+    pdf = make_pdf(["Limit fungsi adalah nilai yang didekati f(x) ketika x mendekati titik c. " * 3,
+                    "Limit ada jika limit kiri sama dengan limit kanan. Fungsi kontinu jika nilainya sama dengan limitnya."])
+    cid = new_project(["Limit"])["chapters"][0]["id"]
+    r = projects_client.post(f"/api/chapters/{cid}/material", files={"file": ("a.pdf", pdf, "application/pdf")},
+                             headers=PROJECT_ME)
+    assert r.status_code == 202, r.text
+    assert seen == {"on_event_loop": False}
