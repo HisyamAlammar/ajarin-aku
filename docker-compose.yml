@@ -18,6 +18,12 @@ services:
     volumes:
       - caddy_data:/data
       - caddy_config:/config
+    # Hardening: Caddy only needs to bind low ports. Limits keep one runaway container from starving the others.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 256
     depends_on:
       - api
 
@@ -31,6 +37,14 @@ services:
       STORE: postgres
       DATABASE_URL: postgresql://ajarin:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/ajarin
       REDIS_URL: redis://redis:6379/0
+    # Hardening: no root, no capabilities, read-only filesystem (only /tmp is writable), bounded resources.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 256
     depends_on:
       db:
         condition: service_healthy
@@ -49,6 +63,9 @@ services:
       POSTGRES_USER: ajarin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ajarin
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 512
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -62,6 +79,9 @@ services:
     restart: unless-stopped
     # Only keys with an expiry (rate-limit counters) may be evicted; a later job queue keeps its keys.
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-lru"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    pids_limit: 128
     volumes:
       - redisdata:/data
     healthcheck:

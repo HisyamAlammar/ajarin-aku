@@ -105,12 +105,13 @@ jobs:
           [ "$codes" = "200 200 429 " ]
       - name: Cloudflare Tunnel mode (no published ports; the visitor IP comes from CF-Connecting-IP)
         run: |
-          CF_TUNNEL_TOKEN=ci docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml config --format json \
-            | python3 -c 'import json,sys; c=json.load(sys.stdin)["services"]; assert not c["web"].get("ports"), c["web"]; assert "cloudflared" in c'
+          printf 'TUNNEL_TOKEN=ci\n' > .env.tunnel
+          docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml config --format json \
+            | python3 -c 'import json,sys; c=json.load(sys.stdin)["services"]; assert not c["web"].get("ports"), c["web"]; assert "cloudflared" in c; assert "TUNNEL_TOKEN" not in c["api"]["environment"]'
           docker compose run --rm --no-deps --entrypoint caddy web validate --config /etc/caddy/Caddyfile.tunnel --adapter caddyfile
           # Restart only Caddy in tunnel mode (no cloudflared in CI) and call it from inside the Docker network,
           # the way cloudflared would.
-          CF_TUNNEL_TOKEN=ci docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml up -d --no-deps --wait web
+          docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml up -d --no-deps --wait web
           docker compose exec -T api python - <<'PY'
           import json, urllib.error, urllib.request
           def start(visitor, n):

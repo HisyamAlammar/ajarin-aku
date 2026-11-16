@@ -4,6 +4,7 @@
 #
 # Enable it by adding this line to .env, then `docker compose up -d --build` (or scripts/deploy-vps.sh) as usual:
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.cloudflare.yml
+# and put the tunnel token in a file named .env.tunnel (see deploy/CLOUDFLARE.md).
 # Needs Docker Compose 2.24 or newer (for !reset).
 services:
   web:
@@ -14,8 +15,15 @@ services:
     image: cloudflare/cloudflared:2026.10.7
     restart: unless-stopped
     command: ["tunnel", "--no-autoupdate", "run"]
-    environment:
-      # From Cloudflare: Networking > Tunnels > your tunnel. Keep it in .env only; it is a password.
-      TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN:?set CF_TUNNEL_TOKEN in .env (see deploy/CLOUDFLARE.md)}
+    # The tunnel token is a password. It lives in its own file, .env.tunnel, containing one line
+    # TUNNEL_TOKEN=<token from Cloudflare: Networking > Tunnels>, so that the API container, which loads all of
+    # .env, never receives it.
+    env_file:
+      - .env.tunnel
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    mem_limit: 128m
+    pids_limit: 64
     depends_on:
       - web

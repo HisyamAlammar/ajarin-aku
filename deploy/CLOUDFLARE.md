@@ -23,13 +23,13 @@ Lapisan perlindungan aplikasi sendiri (tetap jalan walau Cloudflare dimatikan):
 3. Jangan nyalakan HSTS di Cloudflare; Caddy sudah mengirimnya. Jangan centang *preload*.
 
 ## 2. Tunnel (kunci origin)
-1. **Networking → Tunnels → Create a tunnel**, tipe *Cloudflared*, beri nama `ajarin-aku`. Salin **token**-nya (berupa teks panjang). Token ini setara kata sandi: simpan hanya di `.env` di VPS.
+1. **Networking → Tunnels → Create a tunnel**, tipe *Cloudflared*, beri nama `ajarin-aku`. Salin **token**-nya (berupa teks panjang). Token ini setara kata sandi: simpan hanya di `.env.tunnel` di VPS.
 2. Di tunnel itu, tambahkan **Published application route**: hostname `app.domainmu.id`, service `http://web:80`.
 3. Pastikan di **DNS** ada record `app` bertipe CNAME ke `<id-tunnel>.cfargotunnel.com` dengan awan oranye (*Proxied*). Kalau belum ada, buat manual.
-4. Di VPS, tambahkan ke `.env`:
-   ```
-   COMPOSE_FILE=docker-compose.yml:docker-compose.cloudflare.yml
-   CF_TUNNEL_TOKEN=<token dari langkah 1>
+4. Di VPS, simpan token di berkas **terpisah** `.env.tunnel` (bukan di `.env`, karena `.env` diteruskan ke container API, token tidak boleh ikut):
+   ```bash
+   umask 077 && printf 'TUNNEL_TOKEN=%s\n' '<token dari langkah 1>' > .env.tunnel
+   echo 'COMPOSE_FILE=docker-compose.yml:docker-compose.cloudflare.yml' >> .env
    ```
    lalu jalankan `bash scripts/deploy-vps.sh` seperti biasa. Butuh Docker Compose 2.24 atau lebih baru (`docker compose version`).
 5. Cek: `docker compose ps` menunjukkan `cloudflared` berjalan dan kolom PORTS milik `web` kosong. Buka `https://app.domainmu.id`.
