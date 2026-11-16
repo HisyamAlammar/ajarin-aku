@@ -203,3 +203,73 @@ def test_a_session_link_is_not_enough_to_read_or_play_it():
         assert client.get(f"/api/sessions/{sid}").status_code == 400
         # Nothing the stranger tried changed the session.
         assert client.get(f"/api/sessions/{sid}", headers=mine).json()["state"]["turns"] == 1
+
+
+# ---------------------------------------------------------------- one turn = one pair of AI calls
+import asyncio  # noqa: E402
+
+from app import llm, orchestrator  # noqa: E402
+from app.agents import bobo, evaluator  # noqa: E402
+from app.deps import store as app_store  # noqa: E402
+from app.models import EvaluationResult  # noqa: E402
+from app.store import Conflict  # noqa: E402
+
+
+def test_parallel_turns_buy_only_one_pair_of_ai_calls(monkeypatch):
+    calls = {"evaluator": 0, "bobo": 0}
+
+    async def slow_evaluate(provider, topic, state, text):
+        calls["evaluator"] += 1
+        await asyncio.sleep(0.2)
+        return evaluator.clean(topic, EvaluationResult(verdicts=[], misconception="not_addressed"), text)
+
+    async def slow_respond(provider, topic, state, text):
+        calls["bobo"] += 1
+        await asyncio.sleep(0.2)
+        return "Hmm, aku masih bingung."
+
+    monkeypatch.setattr(llm, "provider_for", lambda role: object())
+    monkeypatch.setattr(evaluator, "evaluate", slow_evaluate)
+    monkeypatch.setattr(bobo, "respond", slow_respond)
+
+    async def scenario():
+        state = await orchestrator.start(app_store, "binary-search", 4, owner="turn-race-owner-aaaa")
+        results = await asyncio.gather(
+            *[orchestrator.run_turn(app_store, state.id, "Binary search membagi dua daftar.") for _ in range(8)],
+            return_exceptions=True)
+        ok = [r for r in results if not isinstance(r, BaseException)]
+        refused = [r for r in results if isinstance(r, (orchestrator.SessionError, Conflict))]
+        assert len(ok) == 1 and len(refused) == 7, results
+        after = await app_store.get(state.id)
+        assert after.turns == 1 and after.busy_until is None
+        # Right after the claim is released the next turn is allowed.
+        await orchestrator.run_turn(app_store, state.id, "Lalu dia cek elemen tengah.")
+        # A request that dies mid-way (client gone, server shutting down) gives the session back at once
+        # instead of locking it for 90 seconds.
+        task = asyncio.create_task(orchestrator.run_turn(app_store, state.id, "Terus apa?"))
+        await asyncio.sleep(0.05)
+        assert (await app_store.get(state.id)).busy_until is not None
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert (await app_store.get(state.id)).busy_until is None
+
+    asyncio.run(scenario())
+    assert calls == {"evaluator": 3, "bobo": 3}
+
+
+def test_transfer_waits_for_a_turn_in_flight():
+    async def scenario():
+        state = await orchestrator.start(app_store, "binary-search", 4, owner="turn-lock-owner-aaaa")
+        state.turns = 1
+        state.busy_until = orchestrator.now() + orchestrator.TURN_LOCK
+        await app_store.save(state, state.version)
+        with pytest.raises(orchestrator.SessionError):
+            await orchestrator.answer_transfer(app_store, state.id, 0)
+        # A claim left behind by a dead request expires by itself.
+        state = await app_store.get(state.id)
+        state.busy_until = orchestrator.now() - orchestrator.TURN_LOCK
+        await app_store.save(state, state.version)
+        assert (await orchestrator.answer_transfer(app_store, state.id, 0))["answer"] is not None
+
+    asyncio.run(scenario())

@@ -189,6 +189,7 @@ class SessionState(BaseModel):
     kind: Literal["teach", "review"] = "teach"  # review: "Bobo lupa", a short re-teach from memory
     review_ok: bool | None = None
     ended_at: datetime | None = None
+    busy_until: datetime | None = None  # a turn is being answered until then (see orchestrator.run_turn)
     version: int = 0
     created_at: datetime = Field(default_factory=now)
     updated_at: datetime = Field(default_factory=now)

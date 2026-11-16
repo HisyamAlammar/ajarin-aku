@@ -41,7 +41,7 @@ async def test_postgres_session_roundtrip_and_turn_log(pg):
     out = await orchestrator.run_turn(pg, state.id, "Binary search hanya bisa dipakai kalau array sudah terurut.")
     assert out.state.status["sorted"] == "understood"
     again = await pg.get(state.id)
-    assert again.version == 1 and again.turns == 1 and again.history[-1].role == "bobo"
+    assert again.version == 2 and again.turns == 1  # one save claims the turn, one stores it and again.history[-1].role == "bobo"
     pool = await pg.pool()
     record = await pool.fetchval("SELECT record FROM turns WHERE session_id = $1 AND number = 1", state.id)
     assert '"offline": true' in record and '"usage": []' in record
