@@ -16,6 +16,7 @@ request_body @small {
 }
 
 handle /api/* {
+	header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
 	reverse_proxy api:8000 {
 		# Exactly one address: the visitor as Caddy sees it (CF-Connecting-IP behind the tunnel,
 		# the TCP peer otherwise). Anything the visitor sent in X-Forwarded-For is dropped,
@@ -27,15 +28,30 @@ handle /api/* {
 	}
 }
 
-handle {
+# The web app lives under /app/ (one image, hash routing: every path under /app falls back to its index.html).
+redir /app /app/ 308
+handle_path /app/* {
 	root * /srv/app
 	try_files {path} /index.html
+	header Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	file_server
+}
+
+# Everything else is the landing page (static files built from landing-src/). Its pages carry inline scripts and styles
+# (one self-contained file per page), so its CSP allows them. The landing page handles no personal data and loads
+# nothing from other sites: no Turnstile, no form, nothing but this domain.
+handle {
+	root * /srv/landing
+	try_files {path} {path}.html {path}/index.html
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	file_server
 }
 
 # Built files carry a content hash in their name, so browsers may keep them for a year.
-@hashed path /assets/*
+@hashed path /assets/* /app/assets/* /fonts/*
 header @hashed Cache-Control "public, max-age=31536000, immutable"
+@stickers path /stickers/*
+header @stickers Cache-Control "public, max-age=86400"
 
 header {
 	Strict-Transport-Security "max-age=31536000"
@@ -45,9 +61,7 @@ header {
 	Cross-Origin-Opener-Policy "same-origin"
 	# The microphone is allowed for this site only: students can speak to Bobo instead of typing.
 		Permissions-Policy "camera=(), microphone=(self), geolocation=(), payment=(), usb=()"
-	# Turnstile (anti-bot) loads from challenges.cloudflare.com and runs in an iframe from there.
-	# Everything else, fonts included, comes from this domain. Inline scripts are not allowed.
-	Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	# The Content-Security-Policy is set per section above (app and landing page differ). The API only returns JSON.
 	-Server
 }
 

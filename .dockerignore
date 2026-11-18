@@ -6,7 +6,7 @@
 **/.pytest_cache
 **/.venv
 frontend/dist
-landing
+
 docs
 backups
 .env

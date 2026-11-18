@@ -21,11 +21,16 @@ app() {
   grep -qE '^COMPOSE_FILE=' .env || echo 'COMPOSE_FILE=docker-compose.yml:docker-compose.nginx.yml' >> .env
   chmod 600 .env
   bash scripts/check-env.sh .env
+  # Periksa konfigurasi Caddy di image baru sebelum situs yang sedang jalan diganti.
+  sudo -n docker compose build web
+  sudo -n docker compose run --rm --no-deps web caddy validate --config /etc/caddy/Caddyfile.nginx --adapter caddyfile
   sudo -n docker compose up -d --build --remove-orphans
   echo "Menunggu API sehat di 127.0.0.1:8081 (maks 4 menit)..."
   for _ in $(seq 1 80); do
     if out="$(curl -fsS --max-time 4 http://127.0.0.1:8081/api/health 2>/dev/null)"; then
-      echo "$out"; sudo -n docker compose ps; return 0
+      echo "$out"
+      for u in / /app/ /segera.html; do printf '%-14s %s\n' "$u" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 "http://127.0.0.1:8081$u")"; done
+      sudo -n docker compose ps; return 0
     fi
     sleep 3
   done

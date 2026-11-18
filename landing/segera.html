@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Segera Hadir · Ajarin Aku</title>
-<meta name="description" content="Fitur ini sedang dibangun. Sementara itu, ajari Bobo topik contoh di beranda Ajarin Aku.">
+<meta name="description" content="Fitur ini sedang dibangun. Sementara itu, buka aplikasi Ajarin Aku dan ajari Bobo materimu.">
 <meta property="og:title" content="Ajarin Aku · segera hadir">
 <meta property="og:description" content="Kamu udah nggak sabar ngajarin Bobo, ya? Stay tuned terus, Ajarin Aku masih dalam tahap pengembangan.">
 <meta name="theme-color" content="#fbfaf5">
@@ -232,7 +232,7 @@ footer a{color:var(--accent);font-weight:600;text-decoration:none}
           <svg class="moon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
         </span>
       </button>
-      <a class="cta" href="index.html#kelas">coba bobo</a>
+      <a class="cta" href="/app/">buka aplikasi</a>
     </div>
   </div>
 </header>
@@ -252,7 +252,7 @@ footer a{color:var(--accent);font-weight:600;text-decoration:none}
       <div class="copy">
         <span class="eyebrow"><i></i>segera hadir · sedang dibangun</span>
         <h1 id="judul">kamu udah nggak sabar buat ngajarin <em>bobo</em>, yaa?</h1>
-        <p class="lead">Stay tuned terus, ya! Saat ini <b>Ajarin Aku masih dalam tahap pengembangan</b>, jadi fitur yang kamu klik belum bisa dipakai.</p>
+        <p class="lead">Stay tuned terus, ya! Saat ini <b>Ajarin Aku masih dalam tahap uji coba</b>, jadi fitur yang kamu klik belum bisa dipakai.</p>
         <article class="win feat" id="feat" aria-live="polite">
           <div class="bar"><i></i><i></i><i></i><span id="featFile">fitur.todo</span></div>
           <div class="body">
@@ -261,7 +261,7 @@ footer a{color:var(--accent);font-weight:600;text-decoration:none}
           </div>
         </article>
         <div class="btns">
-          <a class="pillbtn aqua" href="index.html#kelas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>sementara itu, ajari bobo topik contoh</a>
+          <a class="pillbtn aqua" href="/app/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>sementara itu, buka aplikasinya</a>
           <a class="pillbtn silver" href="index.html">kembali ke beranda</a>
         </div>
       </div>
@@ -278,9 +278,11 @@ footer a{color:var(--accent);font-weight:600;text-decoration:none}
         <ol id="board">
           <li class="st-ok"><span class="ic" aria-hidden="true">✓</span><span class="what">mengajari Bobo topik contoh di beranda<small>respons Bobo di sana masih disimulasikan</small></span><span class="chip">bisa dicoba</span></li>
           <li class="st-ok"><span class="ic" aria-hidden="true">✓</span><span class="what">Bobo 3D dengan 17 ekspresi, plus XP</span><span class="chip">bisa dicoba</span></li>
-          <li class="st-wip" data-f="unggah"><span class="ic" aria-hidden="true"></span><span class="what">unggah materi sendiri<small>PDF atau catatan kuliah; peta materinya bisa kamu cek, ubah, dan setujui</small></span><span class="chip">sedang dikerjakan</span></li>
-          <li class="st-wip"><span class="ic" aria-hidden="true"></span><span class="what">proyek per mata kuliah<small>diajarkan bab demi bab, progres dan riwayat tiap bab tersimpan</small></span><span class="chip">sedang dikerjakan</span></li>
-          <li class="st-wip"><span class="ic" aria-hidden="true"></span><span class="what">Bobo dan Evaluator dengan Claude dan model lokal, plus rapor kalibrasi</span><span class="chip">sedang dikerjakan</span></li>
+          <li class="st-ok" data-f="unggah"><span class="ic" aria-hidden="true"></span><span class="what">unggah materi sendiri<small>PDF atau catatan kuliah; peta materinya bisa kamu cek, ubah, dan setujui</small></span><span class="chip">bisa dicoba</span></li>
+          <li class="st-ok"><span class="ic" aria-hidden="true">✓</span><span class="what">proyek per mata kuliah<small>diajarkan bab demi bab, progres dan riwayat tiap bab tersimpan</small></span><span class="chip">bisa dicoba</span></li>
+          <li class="st-ok"><span class="ic" aria-hidden="true">✓</span><span class="what">Bobo dan Evaluator dengan Claude, plus rapor kalibrasi</span><span class="chip">bisa dicoba</span></li>
+          <li class="st-ok"><span class="ic" aria-hidden="true">✓</span><span class="what">bicara ke Bobo lewat mikrofon<small>Chrome, Edge, dan Safari; di Firefox tetap bisa mengetik</small></span><span class="chip">bisa dicoba</span></li>
+          <li class="st-ok"><span class="ic" aria-hidden="true">✓</span><span class="what">dasar penilaian: halaman materimu yang dipakai tiap putusan</span><span class="chip">bisa dicoba</span></li>
           <li class="st-plan" data-f="streak"><span class="ic" aria-hidden="true"></span><span class="what">streak, semester, dan lencana</span><span class="chip">direncanakan</span></li>
           <li class="st-plan" data-f="dosen"><span class="ic" aria-hidden="true"></span><span class="what">ringkasan kelas untuk dosen</span><span class="chip">direncanakan</span></li>
         </ol>
@@ -412,8 +414,8 @@ footer a{color:var(--accent);font-weight:600;text-decoration:none}
 
   const STATE = { ok: "bisa dicoba", wip: "sedang dikerjakan", plan: "direncanakan" };
   const FEATS = {
-    unggah: { file: "unggah-materi.todo", title: "unggah materimu sendiri", s: "wip",
-      desc: "Nanti kamu bisa membuat proyek untuk satu mata kuliah, lalu mengunggah PDF atau catatan kuliah per bab. Ajarin Aku menyusun peta materi: konsep, kutipan dari materimu, dan miskonsepsi yang akan dibawa Bobo. Kamu periksa dan setujui dulu, baru Bobo mulai belajar dari penjelasanmu." },
+    unggah: { file: "unggah-materi.md", title: "unggah materimu sendiri", s: "ok",
+      desc: "Sudah bisa dicoba di aplikasi: buat proyek untuk satu mata kuliah, lalu unggah PDF atau catatan kuliah per bab. Ajarin Aku menyusun peta materi: konsep, kutipan dari materimu, dan miskonsepsi yang akan dibawa Bobo. Kamu periksa dan setujui dulu, baru Bobo mulai belajar dari penjelasanmu. Buka aplikasinya lewat tombol di atas." },
     dosen: { file: "ringkasan-dosen.todo", title: "ringkasan kelas untuk dosen", s: "plan",
       desc: "Rencananya dosen bisa membagikan materi ke satu kelas, lalu melihat ringkasan miskonsepsi yang paling sering muncul, tanpa nama mahasiswa." },
     streak: { file: "streak-lencana.todo", title: "streak, semester, dan lencana", s: "plan",
