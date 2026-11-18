@@ -109,6 +109,7 @@ function ProjectCard({ item }) {
       <Segments chapters={chapters} />
       <div className="pc-stats">
         <span><b>{s.mastered}</b>/{s.chapters} bab dikuasai</span>
+        {s.review_due > 0 && <Chip tone="violet">{s.review_due} bab: Bobo lupa!</Chip>}
         {s.needs_check > 0 && <Chip tone="warn">{s.needs_check} perlu dicek</Chip>}
       </div>
       {next ? (

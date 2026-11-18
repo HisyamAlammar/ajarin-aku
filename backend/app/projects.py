@@ -6,13 +6,17 @@ every approved version of that map, and the sessions taught with it.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timedelta
 
-from .models import Chapter, MapVersion, MaterialMap, Project, SessionState
+from .config import settings
+from .models import Chapter, MapVersion, MaterialMap, Project, SessionState, now
 from .orchestrator import topic_of
 from .report import build_report
 
 MASTERY_SCORE = 80
 MAX_MATERIAL_CHARS = 150_000
+REVIEW_TURNS = 8
+REVIEW_CONCEPTS = 3  # the misconception concept plus two others
 
 LEARNING_LABEL = {
     "empty": "Belum ada materi",
@@ -22,6 +26,8 @@ LEARNING_LABEL = {
     "ready": "Siap diajarkan",
     "practice": "Perlu diulang",
     "mastered": "Dikuasai",
+    "review_due": "Bobo lupa!",
+    "remembered": "Diingat",
 }
 NEXT_ACTION = {
     "empty": "Unggah materi",
@@ -30,7 +36,9 @@ NEXT_ACTION = {
     "failed": "Unggah ulang materi",
     "ready": "Ajari Bobo",
     "practice": "Ulangi sesi",
+    "review_due": "Ingatkan Bobo",
 }
+MASTERED = ("mastered", "review_due", "remembered")
 
 
 def new_id() -> str:
@@ -100,9 +108,68 @@ def topic_from_map(chapter: Chapter, project: Project, version: MapVersion, mate
     }
 
 
+def review_topic(base: dict, last_status: dict[str, str] | None, stage: int) -> dict:
+    """A reminder session: Bobo half-forgot the chapter and relapses into his old wrong belief.
+
+    Asks about the misconception concept plus the weakest concepts of the last teaching session, rotating
+    through the strong ones on later reminders so each reminder checks something different.
+    """
+    mis = base["misconception"]["concept"]
+    others = [c for c in base["concepts"] if c["id"] != mis]
+    weak = [c for c in others if (last_status or {}).get(c["id"]) != "understood"]
+    strong = [c for c in others if c not in weak]
+    if strong:
+        k = stage % len(strong)
+        strong = strong[k:] + strong[:k]
+    picked = {mis} | {c["id"] for c in (weak + strong)[:REVIEW_CONCEPTS - 1]}
+    concepts = [c for c in base["concepts"] if c["id"] in picked]
+    names = ", ".join(c["label"].lower() for c in concepts if c["id"] != mis)
+    return {
+        **base,
+        "id": f"{base['id']}-review",
+        "kind": "review",
+        "max_turns": REVIEW_TURNS,
+        "concepts": concepts,
+        "opening": (f"Aduh, aku lupa-lupa ingat soal {base['title']}. Yang dulu kamu jelasin soal {names} udah samar banget. "
+                    f"Terus aku malah kepikiran lagi: {base['misconception']['belief']} Bener nggak sih? "
+                    "Ingetin aku dong, tanpa buka catatan ya."),
+    }
+
+
+def _when(s: SessionState) -> datetime:
+    return s.ended_at or s.updated_at
+
+
+def review_plan(sessions: list[SessionState], at: datetime | None = None) -> dict | None:
+    """When Bobo forgets a mastered chapter, worked out from its sessions (newest first).
+
+    The clock starts at the latest mastering session. Each successful reminder moves to the next, longer gap
+    (settings.review_days); a failed one comes back after settings.review_retry_days.
+    """
+    teach = [s for s in sessions if s.kind == "teach" and s.phase == "done"]
+    if not teach:
+        return None
+    latest = session_summary(teach[0])
+    if not (latest["score_pct"] >= MASTERY_SCORE and latest["transfer_correct"]):
+        return None
+    anchor = _when(teach[0])
+    reviews = sorted((s for s in sessions if s.kind == "review" and s.phase == "done" and _when(s) > anchor), key=_when)
+    stage, last_ok = 0, None
+    for r in reviews:
+        anchor, last_ok = _when(r), bool(r.review_ok)
+        if r.review_ok:
+            stage += 1
+    days = settings.review_days or (2.0,)
+    gap = settings.review_retry_days if last_ok is False else days[min(stage, len(days) - 1)]
+    due_at = anchor + timedelta(days=gap)
+    return {"stage": stage, "due_at": due_at, "due": (at or now()) >= due_at, "last_ok": last_ok,
+            "reviews": len(reviews), "steps": len(days)}
+
+
 def session_summary(state: SessionState) -> dict:
     out = {
         "id": state.id,
+        "kind": state.kind,
         "created_at": state.created_at,
         "phase": state.phase,
         "turns": state.turns,
@@ -110,6 +177,10 @@ def session_summary(state: SessionState) -> dict:
         "confidence_pct": round((state.confidence - 1) / 6 * 100),
         "done": state.phase == "done",
     }
+    if state.kind == "review":
+        out.update({"review_ok": state.review_ok, "concepts": len(state.status),
+                    "understood": sum(1 for v in state.status.values() if v == "understood")})
+        return out
     if state.phase == "done":
         rep = build_report(topic_of(state), state)
         out.update({
@@ -126,11 +197,18 @@ def session_summary(state: SessionState) -> dict:
 
 def learning(chapter: Chapter, sessions: list[SessionState]) -> dict:
     summaries = [session_summary(s) for s in sessions]
-    done = [s for s in summaries if s["done"]]
+    done = [s for s in summaries if s["done"] and s["kind"] == "teach"]
     status = chapter.status
+    plan = None
     if status == "ready" and done:
         latest = done[0]
         status = "mastered" if latest["score_pct"] >= MASTERY_SCORE and latest["transfer_correct"] else "practice"
+        if status == "mastered":
+            plan = review_plan(sessions)
+            if plan and plan["due"]:
+                status = "review_due"
+            elif plan and plan["stage"] >= 1:
+                status = "remembered"
     return {
         "status": status,
         "label": LEARNING_LABEL[status],
@@ -139,6 +217,7 @@ def learning(chapter: Chapter, sessions: list[SessionState]) -> dict:
         "last_score": done[0]["score_pct"] if done else None,
         "best_score": max((s["score_pct"] for s in done), default=None),
         "last_at": summaries[0]["created_at"] if summaries else None,
+        "review": plan,
     }
 
 
@@ -157,9 +236,11 @@ def chapter_card(chapter: Chapter, learn: dict) -> dict:
 
 
 def next_step(cards: list[dict]) -> dict | None:
-    for card in cards:
+    """A reminder that is due comes first (it is short and keeps what was learned), then the first unfinished chapter."""
+    due = [c for c in cards if c["learning"]["status"] == "review_due"]
+    for card in due + cards:
         st = card["learning"]["status"]
-        if st != "mastered":
+        if st in NEXT_ACTION:
             return {"chapter_id": card["id"], "title": card["title"], "status": st,
                     "action": NEXT_ACTION[st], "label": f"{NEXT_ACTION[st]}: {card['title']}"}
     return None
@@ -169,8 +250,10 @@ def stats(cards: list[dict]) -> dict:
     count = lambda *sts: sum(1 for c in cards if c["learning"]["status"] in sts)  # noqa: E731
     return {
         "chapters": len(cards),
-        "mapped": count("ready", "practice", "mastered"),
-        "practiced": count("practice", "mastered"),
-        "mastered": count("mastered"),
+        "mapped": count("ready", "practice", *MASTERED),
+        "practiced": count("practice", *MASTERED),
+        "mastered": count(*MASTERED),
+        "remembered": count("remembered"),
+        "review_due": count("review_due"),
         "needs_check": count("draft", "failed"),
     }

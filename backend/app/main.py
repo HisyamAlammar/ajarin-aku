@@ -12,6 +12,7 @@ from .api_projects import router as projects_router
 from .config import settings
 from .deps import store
 from .models import CreateSessionIn, TransferIn, TurnIn, TurnOut, public
+from .projects import review_plan
 from .report import build_report
 from .store import Conflict
 from .topics import all_topics
@@ -110,6 +111,20 @@ async def transfer(session_id: str, body: TransferIn):
         raise HTTPException(409, "Sesi sedang diperbarui dari tempat lain. Coba lagi.")
 
 
+@app.post("/api/sessions/{session_id}/review/finish")
+async def finish_review(session_id: str):
+    """End a 'Bobo lupa' reminder. It succeeds when every concept it asked about is understood again."""
+    try:
+        state = await orchestrator.finish_review(store, session_id)
+    except KeyError:
+        raise _not_found(session_id)
+    except orchestrator.SessionError as e:
+        raise HTTPException(409, str(e))
+    except Conflict:
+        raise HTTPException(409, "Sesi sedang diperbarui dari tempat lain. Coba lagi.")
+    return {"state": public(state), "ok": state.review_ok}
+
+
 @app.get("/api/sessions/{session_id}")
 async def get_session(session_id: str):
     """Everything the teaching page needs to resume after a reload."""
@@ -122,8 +137,9 @@ async def get_session(session_id: str):
         "history": [{"role": m.role, "text": m.text} for m in state.history],
         "project_id": state.project_id,
         "map_version": state.map_version,
-        "max_turns": settings.max_turns,
+        "max_turns": orchestrator.max_turns(orchestrator.topic_of(state)),
         "confidence": state.confidence,
+        "kind": state.kind,
     }
 
 
@@ -145,6 +161,27 @@ async def report(session_id: str):
     state = await store.get(session_id)
     if state is None:
         raise _not_found(session_id)
+    if state.kind == "review":
+        return await _review_report(state)
     rep = build_report(orchestrator.topic_of(state), state)
     rep.update({"chapter_id": state.chapter_id, "project_id": state.project_id, "map_version": state.map_version})
     return rep
+
+
+async def _review_report(state):
+    """Result of a 'Bobo lupa' reminder: what Bobo remembers again, what to reread, and when he forgets next."""
+    topic = orchestrator.topic_of(state)
+    concepts = [{"id": c["id"], "label": c["label"], "status": state.status[c["id"]], "pages": c.get("pages", []),
+                 "evidence": (state.evidence.get(c["id"]) or [None])[-1]} for c in topic["concepts"]]
+    plan = review_plan(await store.list_sessions(state.chapter_id)) if state.chapter_id else None
+    return {
+        "kind": "review",
+        "ok": state.review_ok,
+        "done": state.phase == "done",
+        "turns": state.turns,
+        "concepts": concepts,
+        "misconception": {"belief": topic["misconception"]["belief"], "fixed": state.misconception_fixed},
+        "next": plan,
+        "chapter_id": state.chapter_id,
+        "project_id": state.project_id,
+    }

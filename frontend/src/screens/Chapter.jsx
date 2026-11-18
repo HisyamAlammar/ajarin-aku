@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import Bobo from "../components/Bobo.jsx";
 import StartSession from "../components/StartSession.jsx";
 import { Btn, Chip, Empty, ErrorBox, Icon, Modal, Spinner, StatusChip, Win, useConfirm, useToast } from "../components/ui.jsx";
-import { ago, dateTime, go, paths, useLoad } from "../lib.js";
+import { MASTERED, ago, dateTime, go, inDays, paths, startReview, useLoad } from "../lib.js";
 import MapTab from "./MapTab.jsx";
 
 const TABS = [
@@ -23,6 +23,7 @@ export default function ChapterPage({ id, tab }) {
   const view = useLoad(() => api.chapter(id), [id], { poll: 1200, when: (d) => d.chapter.status === "mapping" });
   const [starting, setStarting] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [reminding, setReminding] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
   const toast = useToast();
   const prevStatus = useRef(null);
@@ -52,6 +53,11 @@ export default function ChapterPage({ id, tab }) {
   const L = v.learning;
   const active = TABS.some((t) => t[0] === tab) ? tab : defaultTab(v);
   const ready = ch.status === "ready";
+
+  async function remind() {
+    setReminding(true);
+    try { await startReview(api, ch.id); } catch (e) { toast(e.message, "bad"); setReminding(false); }
+  }
 
   async function remove() {
     const ok = await confirm({ title: `Hapus bab ${ch.title}?`, danger: true, ok: "Hapus bab", body: "Materi, semua versi peta, dan riwayat sesi bab ini ikut terhapus." });
@@ -83,8 +89,15 @@ export default function ChapterPage({ id, tab }) {
         </div>
         <div className="chead-act">
           <Btn kind="ghost" size="sm" icon="trash" aria-label="Hapus bab" onClick={remove} />
-          <Btn kind={ready ? "aqua" : "silver"} size="lg" icon="play" disabled={!ready} onClick={() => setStarting(true)}
-            title={ready ? "" : "Setujui peta materi dulu"}>{L.sessions_done ? "Ajari Bobo lagi" : "Ajari Bobo"}</Btn>
+          {L.status === "review_due" ? (
+            <>
+              <Btn kind="silver" icon="play" onClick={() => setStarting(true)}>Ajari ulang</Btn>
+              <Btn kind="aqua" size="lg" icon="refresh" busy={reminding} onClick={remind}>Ingatkan Bobo</Btn>
+            </>
+          ) : (
+            <Btn kind={ready ? "aqua" : "silver"} size="lg" icon="play" disabled={!ready} onClick={() => setStarting(true)}
+              title={ready ? "" : "Setujui peta materi dulu"}>{L.sessions_done ? "Ajari Bobo lagi" : "Ajari Bobo"}</Btn>
+          )}
         </div>
       </header>
 
@@ -105,7 +118,7 @@ export default function ChapterPage({ id, tab }) {
       <div className="tabpanel" role="tabpanel">
         {active === "materi" && <MaterialTab v={v} reload={view.reload} set={view.set} confirm={confirm} />}
         {active === "peta" && <MapTab v={v} set={view.set} reload={view.reload} confirm={confirm} onStart={() => setStarting(true)} />}
-        {active === "riwayat" && <HistoryTab v={v} onStart={() => setStarting(true)} />}
+        {active === "riwayat" && <HistoryTab v={v} onStart={() => setStarting(true)} onRemind={remind} reminding={reminding} />}
       </div>
 
       {starting && <StartSession open onClose={() => setStarting(false)} chapter={ch} />}
@@ -123,7 +136,8 @@ function Journey({ v, onTab, onStart }) {
     { key: "materi", label: "Materi", sub: ch.material ? (st === "mapping" ? "sedang dipetakan" : `${ch.material.pages || 1} hal.`) : "belum ada", done: hasMaterial && st !== "mapping", now: !hasMaterial || st === "mapping" },
     { key: "peta", label: "Peta materi", sub: st === "draft" ? "perlu dicek" : ch.map_version ? `v${ch.map_version} disetujui` : "belum ada", done: st === "ready", now: st === "draft" },
     { key: "ajar", label: "Ajari Bobo", sub: L.sessions_done ? `${L.sessions_done} sesi` : "belum", done: L.sessions_done > 0, now: st === "ready" && !L.sessions_done },
-    { key: "riwayat", label: "Kuasai", sub: L.status === "mastered" ? "dikuasai" : L.status === "practice" ? `terakhir ${L.last_score}` : "skor ≥ 80", done: L.status === "mastered", now: L.status === "practice" },
+    { key: "riwayat", label: "Kuasai", sub: L.status === "review_due" ? "Bobo lupa!" : L.status === "remembered" ? `diingat ${L.review.stage}×` : L.status === "mastered" ? "dikuasai" : L.status === "practice" ? `terakhir ${L.last_score}` : "skor ≥ 80",
+      done: MASTERED.includes(L.status) && L.status !== "review_due", now: L.status === "practice" || L.status === "review_due" },
   ];
   return (
     <ol className="journey" aria-label="Tahap bab ini">
@@ -373,9 +387,32 @@ export function highlight(text, q) {
 
 // ---------------------------------------------------------------- riwayat
 const CAL_TONE = { calibrated: "ok", overconfident: "bad", underconfident: "accent" };
-function HistoryTab({ v, onStart }) {
+function ReviewCard({ L, onRemind, reminding }) {
+  const r = L.review;
+  if (!r) return null;
+  return (
+    <div className={`reviewcard ${r.due ? "due" : ""}`}>
+      <div className="rv-text">
+        <span className="label">{r.due ? "bobo lupa!" : "pengingat bobo"}</span>
+        <h3>{r.due ? "Bobo mulai lupa bab ini." : r.last_ok === false ? `Coba ingatkan Bobo lagi ${inDays(r.due_at)}.` : `Bobo akan lupa ${inDays(r.due_at)}.`}</h3>
+        <p className="muted small">
+          {r.due
+            ? r.last_ok === false ? "Pengingat terakhir belum berhasil. Baca ulang sebentar, lalu ingatkan dia lagi tanpa buka catatan." : "Ingatkan dia tanpa buka catatan. Cuma 3 konsep, beberapa menit saja."
+            : "Mengingat ulang dengan jeda (2, 7, 21, lalu 60 hari) bikin materi lebih nempel daripada belajar sekaligus."}
+        </p>
+        <div className="stages" aria-label={`Sudah diingat ${r.stage} dari ${r.steps} kali`}>
+          {Array.from({ length: r.steps }, (_, i) => <i key={i} className={i < r.stage ? "on" : ""} />)}
+          <span className="mono small">diingat {r.stage}/{r.steps}</span>
+        </div>
+      </div>
+      <Btn kind={r.due ? "aqua" : "silver"} icon="refresh" busy={reminding} onClick={onRemind}>{r.due ? "Ingatkan Bobo" : "Ingatkan sekarang"}</Btn>
+    </div>
+  );
+}
+
+function HistoryTab({ v, onStart, onRemind, reminding }) {
   const sessions = v.sessions;
-  const done = sessions.filter((s) => s.done).slice().reverse();
+  const done = sessions.filter((s) => s.done && s.kind !== "review").slice().reverse();
   if (!sessions.length) {
     return (
       <Empty title="Belum ada sesi" art={<div className="sticky tilt">bab ini belum pernah diajarkan</div>}
@@ -386,6 +423,7 @@ function HistoryTab({ v, onStart }) {
   }
   return (
     <div className="hist">
+      <ReviewCard L={v.learning} onRemind={onRemind} reminding={reminding} />
       {done.length > 0 && (
         <Win title="perkembangan skor" className="chart-win">
           <div className="chart" role="img" aria-label={`Skor ${done.length} sesi: ${done.map((s) => s.score_pct).join(", ")}`}>
@@ -407,9 +445,14 @@ function HistoryTab({ v, onStart }) {
             <a href={`#${paths.session(s.id)}`} className="sess-row">
               <div className="sess-when">
                 <b>{dateTime(s.created_at)}</b>
-                <span className="muted small">peta v{s.map_version} · {s.turns} giliran</span>
+                <span className="muted small">{s.kind === "review" ? "pengingat" : `peta v${s.map_version}`} · {s.turns} giliran</span>
               </div>
-              {s.done ? (
+              {s.kind === "review" ? (
+                <div className="sess-tags">
+                  {s.done ? <Chip tone={s.review_ok ? "gold" : "violet"}>{s.review_ok ? "Bobo ingat lagi" : "Bobo masih lupa"}</Chip> : <Chip tone="run">Belum selesai</Chip>}
+                  <span className="muted small">{s.understood}/{s.concepts} konsep</span>
+                </div>
+              ) : s.done ? (
                 <>
                   <div className="sess-bars" aria-label={`Keyakinan ${s.confidence_pct}, skor ${s.score_pct}`}>
                     <div><span>yakin</span><div className="barr"><i className="conf" style={{ width: `${s.confidence_pct}%` }} /></div><b className="mono">{s.confidence_pct}</b></div>

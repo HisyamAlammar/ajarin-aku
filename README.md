@@ -175,6 +175,7 @@ Aturan transparansi:
 - Soal uji mandiri disembunyikan di peta (bisa diintip dengan peringatan), supaya ujinya tetap jujur.
 - Sesi menyimpan salinan peta versi yang berlaku saat itu. Mengedit peta tidak mengubah rapor lama.
 - Bab dihitung **dikuasai** kalau sesi terakhirnya skor ≥ 80 dan uji mandirinya benar.
+- **Bobo lupa**: setelah bab dikuasai, Bobo "lupa" 2, 7, 21, lalu 60 hari kemudian. Pengingatnya pendek (konsep miskonsepsi + 2 konsep, maks 8 giliran, tanpa buka catatan). Kalau berhasil, bab jadi **diingat** (emas) dan jeda berikutnya lebih panjang; kalau belum, pengingat muncul lagi besok. Jadwalnya dihitung dari riwayat sesi, jadi tidak ada tabel tambahan. Untuk demo, atur `REVIEW_DAYS` (mis. `0.002,0.004` ≈ 3 dan 6 menit).
 - Hadiah di kelas hanya dari perubahan putusan Evaluator, tidak pernah dari panjang atau banyaknya pesan. Tidak ada streak, nyawa, atau papan peringkat.
 - Sebelum ada login, proyek terikat ke id acak di browser (header `X-Ajarin-Client`).
 

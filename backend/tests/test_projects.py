@@ -75,7 +75,8 @@ def approve(chapter_id, mp=None):
 def test_project_with_chapters_and_next_step():
     view = new_project()
     assert [c["title"] for c in view["chapters"]] == ["Limit", "Turunan", "Integral"]
-    assert view["stats"] == {"chapters": 3, "mapped": 0, "practiced": 0, "mastered": 0, "needs_check": 0}
+    assert view["stats"] == {"chapters": 3, "mapped": 0, "practiced": 0, "mastered": 0, "remembered": 0, "review_due": 0,
+                             "needs_check": 0}
     assert view["next"]["label"] == "Unggah materi: Limit"
     listing = client.get("/api/projects", headers=ME).json()
     mine = next(p for p in listing if p["project"]["id"] == view["project"]["id"])
@@ -275,3 +276,85 @@ def test_verify_moves_a_quote_to_the_page_where_it_really_is():
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
+
+
+# ---------- "Bobo lupa": reminders after a chapter is mastered ----------
+KEYWORD_MAP = {
+    "title": "Limit", "summary": "",
+    "concepts": [
+        {"id": "k1", "label": "Arti limit", "short": "Arti", "criterion": "c1", "keywords": ["alpha", "beta"], "sources": []},
+        {"id": "k2", "label": "Limit sepihak", "short": "Sepihak", "criterion": "c2", "keywords": ["gamma", "delta"], "sources": []},
+        {"id": "k3", "label": "Kekontinuan", "short": "Kontinu", "criterion": "c3", "keywords": ["epsilon", "zeta"], "sources": []},
+        {"id": "k4", "label": "Bentuk 0/0", "short": "0/0", "criterion": "c4", "keywords": ["theta", "kappa"], "sources": []},
+    ],
+    "misconceptions": [{"concept_id": "k1", "belief": "Limit sama dengan nilai fungsinya.", "probe": "Bener kan?"}],
+    "chosen_misconception": 0,
+    "transfer": {"question": "q", "options": ["benar", "salah"], "answer": 0},
+}
+EVERYTHING = "alpha beta gamma delta epsilon zeta theta kappa"
+
+
+def mastered_chapter():
+    cid = new_project(("Limit",))["chapters"][0]["id"]
+    upload_text(cid)
+    approve(cid, KEYWORD_MAP)
+    sid = client.post(f"/api/chapters/{cid}/sessions", json={"confidence": 6}, headers=ME).json()["state"]["id"]
+    client.post(f"/api/sessions/{sid}/turns", json={"text": EVERYTHING})
+    assert client.post(f"/api/sessions/{sid}/transfer", json={"answer": 0}).json()["correct"] is True
+    return cid
+
+
+def learn(cid):
+    return client.get(f"/api/chapters/{cid}", headers=ME).json()["learning"]
+
+
+def with_days(monkeypatch, days, retry=1.0):
+    from dataclasses import replace
+
+    from app import projects
+    monkeypatch.setattr(projects, "settings", replace(projects.settings, review_days=days, review_retry_days=retry))
+
+
+def test_mastered_chapter_schedules_a_reminder(monkeypatch):
+    cid = mastered_chapter()
+    first = learn(cid)
+    assert first["status"] == "mastered" and first["review"]["stage"] == 0 and first["review"]["due"] is False
+    with_days(monkeypatch, (0.0, 7.0))
+    due = learn(cid)
+    assert due["status"] == "review_due" and due["label"] == "Bobo lupa!"
+    project = client.get(f"/api/projects/{client.get(f'/api/chapters/{cid}', headers=ME).json()['project']['id']}", headers=ME).json()
+    assert project["next"]["action"] == "Ingatkan Bobo" and project["stats"]["review_due"] == 1 and project["stats"]["mastered"] == 1
+
+
+def test_reminder_asks_a_few_concepts_with_the_old_belief_and_moves_the_schedule(monkeypatch):
+    with_days(monkeypatch, (0.0, 7.0))
+    cid = mastered_chapter()
+    start = client.post(f"/api/chapters/{cid}/reviews", headers=ME)
+    assert start.status_code == 200, start.text
+    sid = start.json()["state"]["id"]
+    full = client.get(f"/api/sessions/{sid}").json()
+    ids = [c["id"] for c in full["topic"]["concepts"]]
+    assert full["kind"] == "review" and full["max_turns"] == 8 and "k1" in ids and len(ids) == 3
+    assert "Limit sama dengan nilai fungsinya." in start.json()["opening"] and "tanpa buka catatan" in start.json()["opening"]
+    assert client.post(f"/api/sessions/{sid}/review/finish").status_code == 409  # teach at least once first
+    client.post(f"/api/sessions/{sid}/turns", json={"text": EVERYTHING})
+    done = client.post(f"/api/sessions/{sid}/review/finish").json()
+    assert done["ok"] is True
+    after = learn(cid)
+    assert after["status"] == "remembered" and after["review"]["stage"] == 1 and after["review"]["due"] is False
+    rep = client.get(f"/api/sessions/{sid}/report").json()
+    assert rep["kind"] == "review" and rep["ok"] is True and rep["next"]["stage"] == 1 and rep["misconception"]["fixed"]
+    history = client.get(f"/api/chapters/{cid}", headers=ME).json()["sessions"]
+    assert [h["kind"] for h in history] == ["review", "teach"] and history[0]["review_ok"] is True
+
+
+def test_failed_reminder_comes_back_soon_and_only_mastered_chapters_get_one(monkeypatch):
+    other = new_project(("Turunan",))["chapters"][0]["id"]
+    assert client.post(f"/api/chapters/{other}/reviews", headers=ME).status_code == 409
+    with_days(monkeypatch, (0.0,), retry=0.0)
+    cid = mastered_chapter()
+    sid = client.post(f"/api/chapters/{cid}/reviews", headers=ME).json()["state"]["id"]
+    client.post(f"/api/sessions/{sid}/turns", json={"text": "aku lupa semuanya"})
+    assert client.post(f"/api/sessions/{sid}/review/finish").json()["ok"] is False
+    after = learn(cid)
+    assert after["status"] == "review_due" and after["review"]["stage"] == 0 and after["review"]["last_ok"] is False

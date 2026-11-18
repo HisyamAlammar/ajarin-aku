@@ -126,7 +126,24 @@ export const COLOR_NAME = { teal: "Toska", coral: "Koral", yellow: "Kuning", min
 // learning status (from the backend) → chip tone
 export const STATUS_TONE = {
   empty: "idle", mapping: "run", draft: "warn", failed: "bad", ready: "accent", practice: "warn", mastered: "ok",
+  review_due: "violet", remembered: "gold",
 };
+export const MASTERED = ["mastered", "review_due", "remembered"];
+
+// "Bobo lupa": start a reminder session for a mastered chapter
+export async function startReview(api, chapterId) {
+  const res = await api.startReview(chapterId);
+  go(paths.session(res.state.id));
+}
+
+export function inDays(iso) {
+  if (!iso) return "";
+  const s = (new Date(iso).getTime() - Date.now()) / 1000;
+  if (s <= 0) return "sekarang";
+  if (s < 3600) return rtf.format(Math.max(1, Math.round(s / 60)), "minute");
+  if (s < 86400) return rtf.format(Math.round(s / 3600), "hour");
+  return rtf.format(Math.round(s / 86400), "day");
+}
 
 export function useMedia(query) {
   const [m, setM] = useState(() => matchMedia(query).matches);

@@ -185,6 +185,9 @@ class SessionState(BaseModel):
     turns: int = 0
     transfer_answer: int | None = None
     transfer_correct: bool | None = None
+    kind: Literal["teach", "review"] = "teach"  # review: "Bobo lupa", a short re-teach from memory
+    review_ok: bool | None = None
+    ended_at: datetime | None = None
     version: int = 0
     created_at: datetime = Field(default_factory=now)
     updated_at: datetime = Field(default_factory=now)
@@ -213,6 +216,8 @@ class PublicState(BaseModel):
     turns: int
     misconception_fixed: bool
     misconception_reinforced: bool
+    kind: Literal["teach", "review"] = "teach"
+    review_ok: bool | None = None
 
 
 class TurnOut(BaseModel):
@@ -233,4 +238,6 @@ def public(state: SessionState) -> PublicState:
         turns=state.turns,
         misconception_fixed=state.misconception_fixed,
         misconception_reinforced=state.misconception_reinforced,
+        kind=state.kind,
+        review_ok=state.review_ok,
     )

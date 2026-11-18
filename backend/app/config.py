@@ -86,6 +86,11 @@ class Settings:
         default_factory=lambda: _list(_env("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"))
     )
     max_turns: int = field(default_factory=lambda: int(_env("MAX_TURNS", "20")))
+    # "Bobo lupa": days after mastering a chapter (then after each successful reminder) until Bobo forgets.
+    # Small values (for example 0.002 = about 3 minutes) are handy for a demo.
+    review_days: tuple[float, ...] = field(default_factory=lambda: tuple(
+        float(x) for x in _env("REVIEW_DAYS", "2,7,21,60").split(",") if x.strip()))
+    review_retry_days: float = field(default_factory=lambda: float(_env("REVIEW_RETRY_DAYS", "1")))
 
     @property
     def production(self) -> bool:

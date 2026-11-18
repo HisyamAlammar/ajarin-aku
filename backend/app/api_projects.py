@@ -14,8 +14,8 @@ from pydantic import BaseModel, Field
 from . import extract, orchestrator, ratelimit
 from .deps import owner, store
 from .models import Chapter, MapVersion, MaterialMap, Project, now, public
-from .projects import (chapter_card, learning, new_id, next_step, session_summary, stats, topic_from_map,
-                       validate_map)
+from .projects import (MASTERED, chapter_card, learning, new_id, next_step, review_topic, session_summary, stats,
+                       topic_from_map, validate_map)
 
 router = APIRouter(prefix="/api")
 
@@ -330,6 +330,24 @@ async def start_session(chapter_id: str, body: StartIn, who: str = Depends(owner
     topic = topic_from_map(ch, p, versions[0], await store.get_material_text(ch.id))
     state = await orchestrator.start_topic(store, topic, body.confidence, owner=who, project_id=p.id,
                                            chapter_id=ch.id, map_version=versions[0].version)
+    await _touch(p)
+    return {"state": public(state), "opening": state.history[0].text, "topic": orchestrator.public_topic(topic)}
+
+
+@router.post("/chapters/{chapter_id}/reviews", dependencies=[Depends(ratelimit.limit_sessions)])
+async def start_review(chapter_id: str, who: str = Depends(owner)):
+    """'Bobo lupa': re-teach a few concepts of a mastered chapter from memory."""
+    ch, p = await _chapter(chapter_id, who)
+    sessions = await store.list_sessions(ch.id)
+    learn = learning(ch, sessions)
+    if learn["status"] not in MASTERED:
+        raise HTTPException(409, "Pengingat terbuka setelah bab ini dikuasai (skor 80 ke atas dan uji mandiri benar).")
+    versions = await store.list_map_versions(ch.id)
+    last_teach = next(s for s in sessions if s.kind == "teach" and s.phase == "done")
+    base = topic_from_map(ch, p, versions[0], await store.get_material_text(ch.id))
+    topic = review_topic(base, last_teach.status, learn["review"]["stage"] if learn["review"] else 0)
+    state = await orchestrator.start_review(store, topic, owner=who, project_id=p.id, chapter_id=ch.id,
+                                            map_version=versions[0].version)
     await _touch(p)
     return {"state": public(state), "opening": state.history[0].text, "topic": orchestrator.public_topic(topic)}
 
