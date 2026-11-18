@@ -124,7 +124,7 @@ Bandingkan model dengan opsi `--bobo` dan `--evaluator`, misalnya `--bobo local:
 ## Deploy ke cloud
 
 ### Landing page (bisa sekarang)
-`landing/` berisi HTML statis tanpa build step, jadi deploy-nya ringan dan tidak butuh billing.
+`landing/` berisi HTML statis yang sudah jadi, jadi hosting tidak perlu build step dan tidak butuh billing. File di `landing/` dihasilkan dari `landing-src/` (lihat di bawah); jangan edit `landing/` langsung.
 
 **Cara manual, sekali jalan.** Buka **Google Cloud Shell** (ikon terminal di kanan atas console.cloud.google.com):
 
@@ -181,7 +181,11 @@ Aturan transparansi:
 ## Struktur folder
 
 ```
-landing/
+landing-src/
+  pages/               sumber landing page, Bobo Lab, dan "segera hadir"
+  build.py             membangun landing/ (font lokal, bundel 3D, stiker)
+  make_stickers.py     membuat ulang gambar stiker Bobo
+landing/               hasil build, yang disajikan Vercel
   index.html           landing page: Bobo 3D, kelas contoh, cara kerja, riset
   segera.html          halaman "segera hadir" + papan proyek (#unggah, #dosen, #streak)
   bobo-lab.html        17 ekspresi Bobo
@@ -222,7 +226,19 @@ scripts/deploy-landing.sh  deploy landing/ ke Firebase Hosting
 docs/AI_USAGE.md       catatan penggunaan AI (wajib menurut handbook)
 ```
 
-Catatan untuk `landing/`: tiap halaman berdiri sendiri (HTML, CSS, dan JavaScript dalam satu file; three.js dimuat dari CDN). Model Bobo di `segera.html` dan `frontend/src/bobo/engine.js` adalah salinan dari `index.html`, jadi kalau bentuk atau ekspresi Bobo diubah, ubah ketiganya.
+Catatan untuk `landing/`: sumbernya ada di `landing-src/pages/` (satu file HTML per halaman). Ubah di sana, lalu jalankan:
+
+```bash
+cd landing-src
+npm install          # sekali saja: esbuild, three.js, dan font
+python3 build.py     # menulis ulang ../landing
+```
+
+`build.py` membuat halaman lebih ringan untuk hosting: font disajikan dari `/fonts` (bukan Google Fonts), dan kode 3D beserta bagian three.js yang dipakai saja dibundel ke `/assets`. Stiker 17 ekspresi Bobo disajikan sebagai gambar di `/stickers`. Kalau bentuk atau ekspresi Bobo berubah, buat ulang stikernya dengan `python3 make_stickers.py` lalu `python3 build.py` lagi.
+
+Soal performa: halaman menampilkan layar loading (Bobo berkedip) sampai frame 3D pertama siap, paling lama 3 detik. Di perangkat tanpa GPU (termasuk saat diuji Lighthouse atau PageSpeed), Bobo tampil sebagai gambar diam dulu dan versi 3D-nya dimuat saat pengunjung pertama kali menyentuh, menggulir, atau menggerakkan mouse. Resolusi 3D juga turun otomatis kalau frame terasa lambat.
+
+Model Bobo di `segera.html` dan `frontend/src/bobo/engine.js` adalah salinan dari `landing-src/pages/landing.html`, jadi kalau bentuk atau ekspresi Bobo diubah, ubah ketiganya.
 
 ## Menambah topik
 Salin `backend/app/topics/binary_search.json`, ubah `id`, konsep, kriteria, miskonsepsi, materi, dan soal transfer. Materi harus buatan tim atau berlisensi terbuka, dan sumbernya ditulis di `material_source`.
