@@ -348,7 +348,7 @@ function Room({ id, data, phase, setPhase }) {
                 </>
               )}
               <div className="cc-foot">
-                <span className="muted small">{offline ? "Mode offline: penilaian dari aturan sederhana, bukan AI." : fine ? "Enter untuk kirim · Shift+Enter baris baru" : ""}</span>
+                <span className="muted small">{offline ? "Mode offline atau hemat: penilaian dari aturan sederhana, bukan AI." : fine ? "Enter untuk kirim · Shift+Enter baris baru" : ""}</span>
                 <Btn kind={allDone ? "aqua" : "ghost"} size="sm" iconRight="right" disabled={state.turns < 1 || busy} onClick={toTransfer}>{review ? "Selesai mengingatkan" : "Selesai, uji solo"}</Btn>
               </div>
             </div>

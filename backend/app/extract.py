@@ -15,7 +15,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 
-from . import llm
+from . import budget, llm
 from .llm import LLMError, Message, SystemPart
 from .models import (Chapter, ExtractedMap, MapConcept, MapMisconception, MapSource, MaterialInfo, MaterialMap, Step,
                      TransferQuestion, now)
@@ -290,9 +290,12 @@ async def run(store, chapter_id: str, material: Material) -> None:
     try:
         _mark(chapter, "read", "done", "PDF hasil scan, dibaca langsung oleh AI" if material.scanned
               else f"{len(material.pages)} halaman, {material.chars:,} karakter".replace(",", "."))
+        await budget.refresh()
         provider = llm.provider_for("extractor")
-        _mark(chapter, "map", "running", provider.label if provider else "mode offline, tanpa AI")
-        await store.save_chapter(chapter)
+        offline_why = "kuota AI hari ini habis, jadi tanpa AI" if budget.exhausted() else "mode offline, tanpa AI"
+        _mark(chapter, "map", "running", provider.label if provider else offline_why)
+        if not await store.update_chapter(chapter):
+            return  # deleted while the material was being read
 
         warning = None
         if provider is not None:
@@ -304,6 +307,8 @@ async def run(store, chapter_id: str, material: Material) -> None:
                     raise MaterialError("AI gagal membaca PDF hasil scan ini. Coba lagi nanti, atau unggah PDF yang teksnya bisa disalin.") from e
                 mp, warning = offline_map(material, chapter.title), "AI gagal memetakan materi, jadi ini pemetaan sederhana tanpa AI. Coba petakan ulang nanti."
         elif material.scanned:
+            if budget.exhausted():
+                raise MaterialError("PDF ini hasil scan (tanpa teks), jadi pemetaannya butuh AI, dan kuota AI hari ini sudah habis. Coba petakan ulang besok.")
             raise MaterialError("PDF ini hasil scan (tanpa teks). Pemetaannya butuh AI, yang belum diaktifkan di server ini.")
         else:
             mp = offline_map(material, chapter.title)
@@ -320,7 +325,8 @@ async def run(store, chapter_id: str, material: Material) -> None:
 
         chapter.map, chapter.status, chapter.error = mp, "draft", None
         _mark(chapter, "save", "done", "siap kamu cek")
-        await store.save_chapter(chapter)
+        if not await store.update_chapter(chapter):
+            log.info("chapter %s was deleted while it was being mapped; result dropped", chapter_id)
     except Exception as e:  # any failure must end the job visibly, never leave it "mapping" forever
         if isinstance(e, MaterialError):  # expected: the student sees the message, no traceback needed
             log.info("mapping stopped for %s: %s", chapter_id, e)
@@ -331,4 +337,4 @@ async def run(store, chapter_id: str, material: Material) -> None:
         for s in chapter.steps:
             if s.state in ("waiting", "running"):
                 s.state = "failed" if s.state == "running" else "waiting"
-        await store.save_chapter(chapter)
+        await store.update_chapter(chapter)

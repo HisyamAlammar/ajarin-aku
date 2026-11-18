@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import files, llm, orchestrator, ratelimit, turnstile
+from . import budget, files, llm, orchestrator, ratelimit, turnstile
 from .api_projects import router as projects_router
 from .config import settings
 from .deps import owner, store
@@ -40,7 +40,10 @@ async def lifespan(_app: FastAPI):
     await turnstile.close()
 
 
-app = FastAPI(title="Ajarin Aku API", version="0.2.0", lifespan=lifespan)
+# The interactive API docs are for development only.
+_docs = not settings.production
+app = FastAPI(title="Ajarin Aku API", version="0.2.0", lifespan=lifespan, docs_url="/docs" if _docs else None,
+              redoc_url=None, openapi_url="/openapi.json" if _docs else None)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
@@ -84,6 +87,7 @@ async def limit_json_bodies(request: Request, call_next):
 async def health():
     db_ok = await store.ping()
     redis_ok = await ratelimit.ping()
+    await budget.refresh()
     return {
         "ok": db_ok and redis_ok is not False,
         "offline": llm.is_offline("evaluator"),
@@ -93,6 +97,7 @@ async def health():
         "turnstile": turnstile.enabled(),
         "files": files.enabled(),
         "agents": llm.describe(),
+        "ai_budget": budget.state(),  # off | ok | exhausted (then offline mode until midnight WIB)
     }
 
 
@@ -122,6 +127,7 @@ async def create_session(body: CreateSessionIn, who: str = Depends(owner)):
         state = await orchestrator.start(store, body.topic_id, body.confidence, owner=who)
     except KeyError:
         raise HTTPException(404, f"Topik {body.topic_id} tidak ada.")
+    await budget.refresh()
     return {"state": public(state), "opening": state.history[0].text, "offline": llm.is_offline("evaluator")}
 
 

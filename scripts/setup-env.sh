@@ -43,6 +43,10 @@ key=""
 while [[ -z $key ]]; do key=$(secret "ANTHROPIC_API_KEY"); done
 [[ $key == sk-ant-* ]] || say "   Peringatan: kunci Claude biasanya diawali sk-ant-. Lanjut saja kalau yakin."
 V[ANTHROPIC_API_KEY]=$key
+budget=$(ask "Batas biaya AI per hari dalam USD, lewat dari itu aplikasi pindah ke mode offline sampai tengah malam [2]")
+budget=${budget:-2}
+[[ $budget =~ ^[0-9]+([.][0-9]+)?$ ]] || { say "   Bukan angka, dipakai 2."; budget=2; }
+V[AI_DAILY_BUDGET_USD]=$budget
 
 say ""
 say "-- Model lokal lewat Tailscale (opsional, mis. http://100.x.y.z:11434/v1)."
@@ -95,7 +99,7 @@ chmod 600 "$out" && mv "$out" .env
 
 say ""
 say "Tersimpan: .env$([[ -n $compose ]] && printf ' dan .env.tunnel') (hanya bisa dibaca user ini)."
-for k in APP_ENV DOMAIN ALLOWED_ORIGINS; do say "  $k=$(grep -m1 "^$k=" .env | cut -d= -f2-)"; done
+for k in APP_ENV DOMAIN ALLOWED_ORIGINS AI_DAILY_BUDGET_USD; do say "  $k=$(grep -m1 "^$k=" .env | cut -d= -f2-)"; done
 for k in ANTHROPIC_API_KEY POSTGRES_PASSWORD TURNSTILE_SECRET_KEY R2_SECRET_ACCESS_KEY LOCAL_BASE_URL; do
   v=$(grep -m1 "^$k=" .env | cut -d= -f2-); say "  $k: $([[ -n $v ]] && echo terisi || echo kosong)"
 done

@@ -61,6 +61,7 @@ lewat chat. Yang ditanyakan:
 | --- | --- |
 | Domain | `app.domainmu.id`; `ALLOWED_ORIGINS` dan `TURNSTILE_HOSTNAMES` ikut diisi |
 | `ANTHROPIC_API_KEY` | wajib di produksi; pasang juga batas pengeluaran di console Claude |
+| Batas biaya AI per hari | `AI_DAILY_BUDGET_USD`, default 2; lewat dari itu aplikasi pindah ke mode offline sampai tengah malam WIB |
 | `LOCAL_BASE_URL` | opsional, `http://<ip-tailscale-laptop>:11434/v1` kalau Bobo pakai laptop |
 | Turnstile | opsional; kosong = hanya rate limit (`TURNSTILE_OPTIONAL=1`) |
 | R2 | opsional; kosong = PDF asli tidak disimpan |

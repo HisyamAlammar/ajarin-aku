@@ -49,8 +49,9 @@ function AiStatus() {
     api.health().then(setH).catch(() => setH({ ok: false, unreachable: true }));
   }, []);
   if (!h) return null;
+  const saving = h.ai_budget === "exhausted";
   const tone = h.unreachable ? "bad" : h.offline ? "warn" : "ok";
-  const text = h.unreachable ? "Server tidak terhubung" : h.offline ? "Mode offline" : "AI aktif";
+  const text = h.unreachable ? "Server tidak terhubung" : saving ? "Mode hemat" : h.offline ? "Mode offline" : "AI aktif";
   const agents = h.agents || {};
   const name = { bobo: "Bobo", evaluator: "Evaluator", extractor: "Pemeta materi" };
   return (
@@ -62,7 +63,8 @@ function AiStatus() {
         <div className="pop" role="dialog" aria-label="Status AI">
           {h.unreachable ? <p>Aplikasi tidak bisa menghubungi server. Coba muat ulang halaman.</p> : (
             <>
-              <p className="small">{h.offline ? "Belum ada kunci AI di server, jadi penilaian memakai aturan kata kunci. Alurnya tetap bisa dicoba." : "Siapa yang bekerja di balik layar:"}</p>
+              <p className="small">{saving ? "Kuota AI hari ini sudah habis. Sampai tengah malam penilaian memakai aturan kata kunci; alurnya tetap bisa dicoba, dan AI aktif lagi besok."
+                : h.offline ? "Belum ada kunci AI di server, jadi penilaian memakai aturan kata kunci. Alurnya tetap bisa dicoba." : "Siapa yang bekerja di balik layar:"}</p>
               <dl>
                 {Object.entries(agents).map(([k, a]) => (
                   <div key={k}><dt>{name[k] || k}</dt><dd className="mono">{a.provider === "offline" ? "aturan (tanpa AI)" : a.provider}{a.fallback ? ` → ${a.fallback}` : ""}</dd></div>

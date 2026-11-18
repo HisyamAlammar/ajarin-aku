@@ -107,6 +107,12 @@ class Settings:
         default_factory=lambda: _list(_env("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"))
     )
     max_turns: int = field(default_factory=lambda: int(_env("MAX_TURNS", "20")))
+    # Daily AI spend in USD (WIB day). When reached, paid models switch off until midnight and the app runs in
+    # offline mode. 0 = no limit. See budget.py.
+    ai_daily_budget_usd: float = field(default_factory=lambda: float(_env("AI_DAILY_BUDGET_USD", "0") or 0))
+    # Price per million tokens (input, output) for paid models without a built-in price (Gemini, OpenAI, DeepSeek)
+    ai_price_other: tuple[float, float] = field(default_factory=lambda: tuple(
+        float(x) for x in (_env("AI_PRICE_OTHER", "2,10") or "2,10").split(",")[:2]))
     # "Bobo lupa": days after mastering a chapter (then after each successful reminder) until Bobo forgets.
     # Small values (for example 0.002 = about 3 minutes) are handy for a demo.
     review_days: tuple[float, ...] = field(default_factory=lambda: tuple(

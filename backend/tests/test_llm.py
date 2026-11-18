@@ -88,7 +88,9 @@ async def test_anthropic_json_request_and_reply():
     assert body["output_config"]["format"]["type"] == "json_schema"
     assert body["output_config"]["format"]["schema"]["additionalProperties"] is False
     assert "temperature" not in body
-    assert usage == [{"provider": "anthropic:claude-sonnet-5-5", "input": 50, "output": 80, "cache_read": 900, "cache_write": 0}]
+    # 50 x $2 + 80 x $10 + 900 cached x $0.10 per million tokens
+    assert usage == [{"provider": "anthropic:claude-sonnet-5-5", "input": 50, "output": 80, "cache_read": 900, "cache_write": 0,
+                      "usd": 0.00099}]
 
 
 async def test_anthropic_refusal_and_http_errors_raise():

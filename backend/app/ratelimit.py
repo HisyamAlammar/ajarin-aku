@@ -2,7 +2,8 @@
 
 Fixed windows (a counter per browser and per IP address per minute/hour).
 Without REDIS_URL the limits are off, which is fine for development.
-If Redis is down the request is allowed and a warning is logged, so a Redis outage never blocks students.
+If Redis is down the counters move into this process (same limits, reset on restart) and a warning is logged:
+students are not blocked by an outage, and the AI budget stays protected.
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from .identity import owner_of
 
 log = logging.getLogger("ajarin.ratelimit")
 _client = None
+_local: dict[str, tuple[int, float]] = {}  # fallback counters while Redis is unreachable: name -> (count, expires)
 
 
 def client():
@@ -79,12 +81,22 @@ async def hit(bucket: str, key: str, limit: int, window_seconds: int) -> None:
         async with r.pipeline(transaction=True) as pipe:
             count, _ = await pipe.incr(name).expire(name, window_seconds + 5).execute()
     except Exception as e:
-        log.warning("rate limit check skipped (%s)", e)
-        return
+        log.warning("Redis unreachable, counting in this process (%s)", e)
+        count = _local_hit(name, window_seconds)
     if count > limit:
         retry = window_seconds - int(time.time()) % window_seconds
         raise HTTPException(429, "Terlalu banyak permintaan. Tunggu sebentar, lalu coba lagi.",
                             headers={"Retry-After": str(retry)})
+
+
+def _local_hit(name: str, window_seconds: int) -> int:
+    t = time.time()
+    if len(_local) > 50_000:
+        for k in [k for k, (_, exp) in _local.items() if exp < t]:
+            _local.pop(k)
+    count, exp = _local.get(name, (0, t + window_seconds + 5))
+    _local[name] = (count + 1, exp)
+    return count + 1
 
 
 def _browser(request: Request) -> str | None:

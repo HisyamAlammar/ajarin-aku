@@ -149,10 +149,14 @@ class Registry:
             self.configure(settings)
 
     def provider_for(self, agent: str) -> Provider | None:
+        """The provider for one agent right now. Once today's AI budget is used up, only a free (local) model is
+        returned, else None (offline mode); see budget.py."""
+        from .. import budget
+
         if agent in self._overrides:
-            return self._overrides[agent]
+            return budget.gate(self._overrides[agent])
         self._ensure()
-        return self._providers.get(agent)
+        return budget.gate(self._providers.get(agent))
 
     def override(self, agent: str, provider: Provider | None) -> None:
         """For tests and evals: force one agent onto a given provider (None = offline)."""
