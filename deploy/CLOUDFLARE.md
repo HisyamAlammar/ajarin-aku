@@ -26,7 +26,9 @@ Lapisan perlindungan aplikasi sendiri (tetap jalan walau Cloudflare dimatikan):
 1. **Networking → Tunnels → Create a tunnel**, tipe *Cloudflared*, beri nama `ajarin-aku`. Salin **token**-nya (berupa teks panjang). Token ini setara kata sandi: simpan hanya di `.env.tunnel` di VPS.
 2. Di tunnel itu, tambahkan **Published application route**: hostname `app.domainmu.id`, service `http://web:80`.
 3. Pastikan di **DNS** ada record `app` bertipe CNAME ke `<id-tunnel>.cfargotunnel.com` dengan awan oranye (*Proxied*). Kalau belum ada, buat manual.
-4. Di VPS, simpan token di berkas **terpisah** `.env.tunnel` (bukan di `.env`, karena `.env` diteruskan ke container API, token tidak boleh ikut):
+4. Di VPS, jalankan `bash scripts/setup-env.sh` dan jawab "Y" untuk Cloudflare Tunnel: token disimpan di berkas
+   **terpisah** `.env.tunnel` (bukan di `.env`, karena `.env` diteruskan ke container API, token tidak boleh ikut) dan
+   `COMPOSE_FILE` di `.env` diaktifkan. Cara manual:
    ```bash
    umask 077 && printf 'TUNNEL_TOKEN=%s\n' '<token dari langkah 1>' > .env.tunnel
    echo 'COMPOSE_FILE=docker-compose.yml:docker-compose.cloudflare.yml' >> .env

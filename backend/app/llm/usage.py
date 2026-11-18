@@ -21,7 +21,11 @@ def collect_usage():
 
 
 def record(label: str, input_tokens: int = 0, output_tokens: int = 0, cache_read: int = 0, cache_write: int = 0) -> None:
-    row = {"provider": label, "input": input_tokens, "output": output_tokens, "cache_read": cache_read, "cache_write": cache_write}
+    from .. import budget  # imported here: budget imports the Redis client, usage is imported by every provider
+
+    cost = budget.charge(label, input_tokens, output_tokens, cache_read, cache_write)
+    row = {"provider": label, "input": input_tokens, "output": output_tokens, "cache_read": cache_read,
+           "cache_write": cache_write, "usd": round(cost, 6)}
     log.info("llm usage %s", row)
     rows = _sink.get()
     if rows is not None:

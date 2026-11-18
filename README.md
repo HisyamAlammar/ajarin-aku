@@ -107,7 +107,9 @@ Pilihan manual: `BOBO_PROVIDER`, `EVALUATOR_PROVIDER`, `EXTRACTOR_PROVIDER` (`an
 3. Di `.env` VPS: `LOCAL_BASE_URL=http://<ip-tailscale-laptop>:11434/v1`.
 4. Laptop dicolok, tidak sleep. Kalau laptop tidak menjawab dalam 12 detik, Bobo otomatis memakai Claude.
 
-Setiap giliran menyimpan provider yang dipakai dan jumlah token (`usage`) di log giliran, termasuk token yang dibaca dari prompt cache. Dari situ biaya per sesi dihitung.
+Setiap giliran menyimpan provider yang dipakai, jumlah token (`usage`, termasuk token dari prompt cache), dan biayanya dalam USD di log giliran.
+
+**Batas biaya harian.** `AI_DAILY_BUDGET_USD` (misalnya `2`) membatasi belanja AI per hari (WIB). Biaya tiap panggilan dihitung dari token dan harga di `backend/app/budget.py`, dijumlahkan di Redis. Kalau batasnya tercapai, model berbayar dimatikan sampai tengah malam: Bobo dan Evaluator memakai mode offline, materi baru dipetakan tanpa AI, dan tombol status di aplikasi menunjukkan "Mode hemat". Model lokal tetap jalan karena gratis. `/api/health` menunjukkan `ai_budget`: `off`, `ok`, atau `exhausted`. Tetap pasang spend limit di console penyedia, karena panggilan yang sedang berjalan saat batas tercapai bisa melewatinya beberapa sen.
 
 ## Tes dan eval
 

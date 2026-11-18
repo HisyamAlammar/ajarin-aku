@@ -50,20 +50,31 @@ sudo mkdir -p /opt/ajarin-aku && sudo chown deploy: /opt/ajarin-aku
 git clone git@github.com:HisyamAlammar/ajarin-aku.git /opt/ajarin-aku
 cd /opt/ajarin-aku
 git switch main                  # atau dev untuk server percobaan
-cp .env.example .env && chmod 600 .env
-nano .env
+bash scripts/setup-env.sh
 ```
 
-Isi minimal di `.env`:
+Skrip ini membuat `.env` (dan `.env.tunnel` kalau memakai Cloudflare Tunnel) **langsung di VPS**. Kunci diketik
+tersembunyi, jadi tidak tampil di layar, tidak masuk riwayat shell, dan tidak perlu disimpan di laptop atau dikirim
+lewat chat. Yang ditanyakan:
 
-| Variabel | Isi |
+| Ditanya | Keterangan |
 | --- | --- |
-| `APP_ENV` | `production` |
-| `DOMAIN` | `app.domainmu.id` |
-| `POSTGRES_PASSWORD` | acak dan panjang: `openssl rand -base64 32` |
-| `ANTHROPIC_API_KEY` | kunci produksi, dengan batas pengeluaran bulanan di console Claude |
-| `LOCAL_BASE_URL` | `http://<ip-tailscale-laptop>:11434/v1`, kalau Bobo pakai laptop |
-| `ALLOWED_ORIGINS` | `https://app.domainmu.id` |
+| Domain | `app.domainmu.id`; `ALLOWED_ORIGINS` dan `TURNSTILE_HOSTNAMES` ikut diisi |
+| `ANTHROPIC_API_KEY` | wajib di produksi; pasang juga batas pengeluaran di console Claude |
+| Batas biaya AI per hari | `AI_DAILY_BUDGET_USD`, default 2; lewat dari itu aplikasi pindah ke mode offline sampai tengah malam WIB |
+| `LOCAL_BASE_URL` | opsional, `http://<ip-tailscale-laptop>:11434/v1` kalau Bobo pakai laptop |
+| Turnstile | opsional; kosong = hanya rate limit (`TURNSTILE_OPTIONAL=1`) |
+| R2 | opsional; kosong = PDF asli tidak disimpan |
+| Token tunnel | kalau memakai Cloudflare Tunnel; disimpan terpisah di `.env.tunnel` |
+
+`POSTGRES_PASSWORD` dibuat acak otomatis, dan `APP_ENV=production`. Kalau `.env` sudah ada, yang lama disimpan sebagai
+`.env.bak-<waktu>`. Mengisi atau mengubah satu nilai nanti cukup dengan `nano .env`.
+
+Kalau terpaksa mengisi di laptop, jalankan skrip yang sama di folder repo laptop, lalu pindahkan dan hapus salinannya:
+
+```bash
+scp .env .env.tunnel deploy@<ip-vps>:/opt/ajarin-aku/ && shred -u .env .env.tunnel
+```
 
 `DATABASE_URL`, `REDIS_URL`, dan `STORE` diisi otomatis oleh `docker-compose.yml`.
 

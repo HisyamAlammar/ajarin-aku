@@ -9,7 +9,7 @@ import logging
 import uuid
 from datetime import timedelta
 
-from . import llm
+from . import budget, llm
 from .agents import bobo, evaluator, offline
 from .config import settings
 from .models import EvaluationResult, Message, SessionState, TurnOut, now, public
@@ -187,6 +187,7 @@ async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
     expected = state.version
     before = dict(state.status)
 
+    await budget.refresh()
     eval_provider = llm.provider_for("evaluator")
     bobo_provider = llm.provider_for("bobo")
 

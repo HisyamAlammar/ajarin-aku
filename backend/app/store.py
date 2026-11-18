@@ -34,6 +34,7 @@ class Store(Protocol):
     async def list_projects(self, owner: str) -> list[Project]: ...
     async def delete_project(self, project_id: str) -> None: ...
     async def save_chapter(self, chapter: Chapter) -> None: ...
+    async def update_chapter(self, chapter: Chapter) -> bool: ...  # only if it still exists; False = it was deleted
     async def get_chapter(self, chapter_id: str) -> Chapter | None: ...
     async def list_chapters(self, project_id: str) -> list[Chapter]: ...
     async def delete_chapter(self, chapter_id: str) -> None: ...
@@ -100,6 +101,12 @@ class MemoryStore:
 
     async def save_chapter(self, chapter: Chapter) -> None:
         self._chapters[chapter.id] = chapter.model_dump(mode="json")
+
+    async def update_chapter(self, chapter: Chapter) -> bool:
+        if chapter.id not in self._chapters:
+            return False
+        self._chapters[chapter.id] = chapter.model_dump(mode="json")
+        return True
 
     async def get_chapter(self, chapter_id: str) -> Chapter | None:
         data = self._chapters.get(chapter_id)
@@ -226,6 +233,14 @@ class PostgresStore:
             " ON CONFLICT (id) DO UPDATE SET position = EXCLUDED.position, data = EXCLUDED.data, updated_at = EXCLUDED.updated_at",
             chapter.id, chapter.project_id, chapter.position, chapter.model_dump_json(), chapter.updated_at,
         )
+
+    async def update_chapter(self, chapter: Chapter) -> bool:
+        pool = await self.pool()
+        done = await pool.execute(
+            "UPDATE chapters SET position = $2, data = $3::jsonb, updated_at = $4 WHERE id = $1",
+            chapter.id, chapter.position, chapter.model_dump_json(), chapter.updated_at,
+        )
+        return done != "UPDATE 0"
 
     async def get_chapter(self, chapter_id: str) -> Chapter | None:
         pool = await self.pool()
