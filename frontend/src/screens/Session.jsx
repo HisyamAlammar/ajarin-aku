@@ -114,7 +114,7 @@ function Room({ id, data, phase, setPhase }) {
     try { return data.state.turns === 0 && !sessionStorage.getItem(`ajarin-brief-${id}`); } catch { return data.state.turns === 0; }
   });
   const [openV, setOpenV] = useState(null); // [message index, verdict index]
-  const [peekMaterial, setPeekMaterial] = useState(false);
+  const [peekMaterial, setPeekMaterial] = useState(false); // true, or a page number to open at
   const [announce, setAnnounce] = useState("");
   const bobo = useRef(null);
   const gemRefs = useRef({});
@@ -322,7 +322,8 @@ function Room({ id, data, phase, setPhase }) {
 
               <div className="log" ref={logRef}>
                 {msgs.map((m, i) => (
-                  <Message key={i} m={m} i={i} concepts={topic.concepts} showEval={showEval} openV={openV} setOpenV={setOpenV} />
+                  <Message key={i} m={m} i={i} concepts={topic.concepts} showEval={showEval} openV={openV} setOpenV={setOpenV}
+                    openPage={state.chapter_id ? (p) => setPeekMaterial(p) : null} />
                 ))}
                 {busy && <div className="msg bo typing"><p><span className="dots"><i /><i /><i /></span></p><small className="muted">Bobo lagi mikir, Evaluator lagi menilai…</small></div>}
               </div>
@@ -385,13 +386,13 @@ function Room({ id, data, phase, setPhase }) {
           <Briefing topic={topic} maxTurns={maxTurns} onStart={startTeaching} review={review} />
         )}
       </Win>
-      {peekMaterial && state.chapter_id && <MaterialText chapterId={state.chapter_id} onClose={() => setPeekMaterial(false)} />}
+      {peekMaterial && state.chapter_id && <MaterialText chapterId={state.chapter_id} page={typeof peekMaterial === "number" ? peekMaterial : undefined} onClose={() => setPeekMaterial(false)} />}
       {confirmDialog}
     </div>
   );
 }
 
-function Message({ m, i, concepts, showEval, openV, setOpenV }) {
+function Message({ m, i, concepts, showEval, openV, setOpenV, openPage }) {
   const open = openV && openV[0] === i ? m.verdicts?.[openV[1]] : null;
   const label = (cid) => concepts.find((c) => c.id === cid)?.short || cid;
   return (
@@ -409,8 +410,37 @@ function Message({ m, i, concepts, showEval, openV, setOpenV }) {
               </button>
             );
           })}
-          {open && <p className="vnote"><Icon name="info" size={13} /> {open.note}</p>}
+          {open && (
+            <div className="vnote">
+              <p><Icon name="info" size={13} /> {open.note}</p>
+              <Basis basis={open.basis} correct={open.verdict === "correct"} openPage={openPage} />
+            </div>
+          )}
         </div>
+      )}
+    </div>
+  );
+}
+
+// What the verdict was checked against: always the pages of the student's own material; the quote itself only
+// once the concept is correct, so the student keeps explaining in their own words instead of copying it.
+function Basis({ basis, correct, openPage }) {
+  if (!basis || (!basis.pages?.length && !basis.quote)) return null;
+  const pages = basis.pages || [];
+  return (
+    <div className="basis">
+      <span className="basis-h">dasar penilaian</span>
+      {basis.quote && (
+        <blockquote>“{basis.quote}”{basis.verified && <span className="basis-ok" title="Kalimat ini ditemukan persis di materimu"><Icon name="check" size={12} /> ada di materimu</span>}</blockquote>
+      )}
+      {pages.length > 0 && (
+        <span className="basis-pages">
+          {correct || basis.quote ? "Dari materimu" : "Dicek terhadap materimu"} hal.{" "}
+          {pages.slice(0, 4).map((p, k) => (
+            <span key={p}>{k > 0 && ", "}{openPage ? <button type="button" className="linkish" onClick={() => openPage(p)}>{p}</button> : p}</span>
+          ))}
+          {!correct && " · kutipannya muncul setelah konsep ini benar, biar kamu tetap pakai kata-katamu sendiri."}
+        </span>
       )}
     </div>
   );

@@ -358,3 +358,33 @@ def test_failed_reminder_comes_back_soon_and_only_mastered_chapters_get_one(monk
     assert client.post(f"/api/sessions/{sid}/review/finish", headers=ME).json()["ok"] is False
     after = learn(cid)
     assert after["status"] == "review_due" and after["review"]["stage"] == 0 and after["review"]["last_ok"] is False
+
+
+def test_verdicts_show_what_they_were_checked_against():
+    """A correct verdict shows the quote from the student's material; a partial one only points to the page."""
+    from app.models import ConceptVerdict
+    from app.orchestrator import with_basis
+
+    topic = {"concepts": [
+        {"id": "k1", "label": "Limit", "short": "Limit", "criterion": "c1", "pages": [3, 4],
+         "sources": [{"page": 4, "quote": "dikarang", "verified": False}, {"page": 3, "quote": "Limit ada jika kiri sama dengan kanan.", "verified": True}]},
+        {"id": "k2", "label": "Built-in", "short": "B", "criterion": "Harus menyebut data terurut."},
+    ]}
+    ok = with_basis(topic, ConceptVerdict(concept_id="k1", verdict="correct", evidence_quote="", note="n"))
+    assert ok.basis.quote == "Limit ada jika kiri sama dengan kanan." and ok.basis.verified and ok.basis.pages == [3, 4]
+    half = with_basis(topic, ConceptVerdict(concept_id="k1", verdict="partial", evidence_quote="", note="n"))
+    assert half.basis.quote == "" and half.basis.pages == [3, 4]  # the page, not the answer
+    builtin = with_basis(topic, ConceptVerdict(concept_id="k2", verdict="correct", evidence_quote="", note="n"))
+    assert builtin.basis.quote == "Harus menyebut data terurut." and builtin.basis.pages == []
+    assert with_basis(topic, ConceptVerdict(concept_id="zz", verdict="correct", evidence_quote="", note="n")).basis is None
+
+    # through the API, on a chapter with pasted text
+    view = new_project(("Limit",))
+    cid = view["chapters"][0]["id"]
+    upload_text(cid)
+    approve(cid)
+    sid = client.post(f"/api/chapters/{cid}/sessions", json={"confidence": 7}, headers=ME).json()["state"]["id"]
+    out = client.post(f"/api/sessions/{sid}/turns", json={"text": "Limit kiri dihitung dari nilai yang lebih kecil, limit kanan dari nilai yang lebih besar, dan limit ada kalau keduanya sama."}, headers=ME).json()
+    correct = [v for v in out["verdicts"] if v["verdict"] == "correct"]
+    assert correct and all(v["basis"]["quote"] for v in correct)
+    assert all(v["basis"]["quote"] == "" for v in out["verdicts"] if v["verdict"] != "correct")
