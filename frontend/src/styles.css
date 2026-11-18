@@ -598,6 +598,14 @@ mark{background:var(--hl);color:inherit;border-radius:2px;padding:0 1px}
 .vchip[aria-expanded="true"]{background:var(--c);color:#fff}
 .vnote{flex-basis:100%;display:flex;gap:6px;align-items:flex-start;padding:7px 10px;border-radius:10px;background:var(--paper);border:1px solid var(--line);font-size:12.5px;text-align:left;color:var(--ink)}
 .vnote .ico{flex:none;margin-top:2px;color:var(--accent)}
+.vnote > p{display:flex;gap:6px;align-items:flex-start;margin:0}
+.vnote{flex-direction:column}
+.basis{display:grid;gap:4px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);width:100%}
+.basis-h{font-family:var(--mono, ui-monospace, monospace);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.basis blockquote{margin:0;padding:4px 0 4px 10px;border-left:3px solid var(--accent);font-style:italic;color:var(--ink)}
+.basis-ok{display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-style:normal;font-size:11px;color:var(--accent);white-space:nowrap}
+.basis-pages{font-size:12px;color:var(--muted)}
+.pg-here{outline:2px solid var(--accent);outline-offset:4px;border-radius:8px}
 .nudge{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--paper-2);border:1px solid var(--line);font-size:13.5px}
 .nudge.ok{background:color-mix(in srgb, var(--ok) 10%, var(--paper));border-color:color-mix(in srgb, var(--ok) 45%, var(--line))}
 .nudge.calm{color:var(--muted);background:none;border:0;padding:0 2px}
@@ -803,6 +811,16 @@ mark{background:var(--hl);color:inherit;border-radius:2px;padding:0 1px}
   .btns .btn{flex:1}
   .ask .btn > span{display:none}
 }
+/* ---------------------------------------------------------------- talking to Bobo (voice input) */
+.mic{flex:none;width:46px;height:46px;border-radius:50%;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);display:grid;place-items:center;cursor:pointer;position:relative;transition:background .15s,border-color .15s,transform .1s}
+.mic:hover{border-color:var(--accent);color:var(--accent)}
+.mic:active{transform:scale(.94)}
+.mic:disabled{opacity:.45;cursor:default}
+.mic.on{background:#e5484d;border-color:#e5484d;color:#fff}
+.mic.on::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid #e5484d;animation:micpulse 1.4s ease-out infinite}
+@keyframes micpulse{from{transform:scale(.85);opacity:.9}to{transform:scale(1.25);opacity:0}}
+.ask textarea.is-listening{border-color:#e5484d;box-shadow:0 0 0 3px color-mix(in srgb, #e5484d 18%, transparent)}
+.linkish{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit}
 @media (prefers-reduced-motion: reduce){
   *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
 }
