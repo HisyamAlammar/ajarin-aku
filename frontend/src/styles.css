@@ -803,6 +803,16 @@ mark{background:var(--hl);color:inherit;border-radius:2px;padding:0 1px}
   .btns .btn{flex:1}
   .ask .btn > span{display:none}
 }
+/* ---------------------------------------------------------------- talking to Bobo (voice input) */
+.mic{flex:none;width:46px;height:46px;border-radius:50%;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);display:grid;place-items:center;cursor:pointer;position:relative;transition:background .15s,border-color .15s,transform .1s}
+.mic:hover{border-color:var(--accent);color:var(--accent)}
+.mic:active{transform:scale(.94)}
+.mic:disabled{opacity:.45;cursor:default}
+.mic.on{background:#e5484d;border-color:#e5484d;color:#fff}
+.mic.on::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid #e5484d;animation:micpulse 1.4s ease-out infinite}
+@keyframes micpulse{from{transform:scale(.85);opacity:.9}to{transform:scale(1.25);opacity:0}}
+.ask textarea.is-listening{border-color:#e5484d;box-shadow:0 0 0 3px color-mix(in srgb, #e5484d 18%, transparent)}
+.linkish{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit}
 @media (prefers-reduced-motion: reduce){
   *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
 }

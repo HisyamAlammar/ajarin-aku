@@ -34,6 +34,8 @@ const PATHS = {
   info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5",
   flag: "M5 21V4h11l-2 4 2 4H5",
   send: "M4 12 20 4l-6 16-3-7-7-1z",
+  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7",
+  stop: "M7 7h10v10H7z",
   undo: "M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
 };
 export function Icon({ name, size = 18, className = "" }) {

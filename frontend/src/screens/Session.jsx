@@ -5,6 +5,7 @@ import StartSession from "../components/StartSession.jsx";
 import { Btn, Chip, ErrorBox, Icon, Spinner, Win, useConfirm, useToast } from "../components/ui.jsx";
 import { go, inDays, paths, reducedMotion, useLoad, useMedia } from "../lib.js";
 import { buzz, play, setSound, soundOn } from "../sound.js";
+import { useVoice } from "../voice.js";
 import { MaterialText } from "./Chapter.jsx";
 
 // The teaching session as a small game. Every reward comes from a change in the Evaluator's verdicts, never from
@@ -95,7 +96,9 @@ function Room({ id, data, phase, setPhase }) {
 
   const [state, setState] = useState(data.state);
   const [msgs, setMsgs] = useState(() => data.history.map((m) => ({ role: m.role, text: m.text })));
-  const [text, setText] = useState("");
+  const draftKey = `ajarin-draft-${id}`;
+  const [text, setText] = useState(() => { try { return localStorage.getItem(draftKey) || ""; } catch { return ""; } });
+  const voice = useVoice({ value: text, onChange: setText });
   const [focus, setFocus] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -130,6 +133,10 @@ function Room({ id, data, phase, setPhase }) {
   const notes = useMemo(() => topic.concepts.filter((c) => data.state.status[c.id] === "understood").map((c) => c.short), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { try { localStorage.setItem("ajarin-eval", showEval ? "1" : "0"); } catch { /* ignore */ } }, [showEval]);
+  useEffect(() => {
+    const t = setTimeout(() => { try { text.trim() ? localStorage.setItem(draftKey, text) : localStorage.removeItem(draftKey); } catch { /* ignore */ } }, 400);
+    return () => clearTimeout(t);
+  }, [text, draftKey]);
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: reducedMotion() ? "auto" : "smooth" }); }, [msgs, busy]);
 
   function startTeaching() {
@@ -144,6 +151,7 @@ function Room({ id, data, phase, setPhase }) {
     e?.preventDefault();
     const t = text.trim();
     if (!t || busy || left <= 0) return;
+    if (voice.listening) voice.stop();
     setErr("");
     setBusy(true);
     setText("");
@@ -159,6 +167,7 @@ function Room({ id, data, phase, setPhase }) {
         return [...copy, { role: "bobo", text: out.bobo }];
       });
       setState(out.state);
+      try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
       react(before, out);
     } catch (ex) {
       setErr(ex.message);
@@ -280,7 +289,7 @@ function Room({ id, data, phase, setPhase }) {
           <div className={`panggung ${teaching ? "" : "lamp"}`}>
             {teaching && !briefing && <BossNote belief={topic.belief} state={boss} compact={phone} />}
             <span className="moodchip">bobo · <b>{moodLabel}</b></span>
-            <Bobo ref={bobo} className="stage-bobo" mood={teaching ? "neutral" : "sleepy"} busy={busy} typing={focus && text.trim().length > 0}
+            <Bobo ref={bobo} className="stage-bobo" mood={teaching ? "neutral" : "sleepy"} busy={busy} typing={voice.listening || (focus && text.trim().length > 0)}
               notes={notes} fill={phone ? 1.32 : 0.62} lift={phone ? -0.36 : 0.06} turn={phone ? 0.18 : 0.3} crop={phone}
               sleepAfter={teaching ? 75 : 0} onMood={(_, l) => setMoodLabel(l)} label="Bobo, murid yang kamu ajari" />
             <div className="podium" aria-hidden="true" />
@@ -319,6 +328,7 @@ function Room({ id, data, phase, setPhase }) {
               </div>
 
               {err && <ErrorBox error={{ message: err }} />}
+              {voice.error && <p className="nudge calm small" role="alert">{voice.error} <button type="button" className="linkish" onClick={voice.clearError}>Tutup</button></p>}
               {allDone && !busy && (
                 <div className="nudge ok">
                   <span><b>{review ? "Bobo ingat lagi semuanya!" : "Bobo udah paham semua konsep!"}</b> {review ? "Selesaikan pengingatnya." : boss === "broken" ? "Keyakinan kelirunya juga sudah patah." : "Tinggal patahin keyakinan kelirunya, atau langsung uji solo."}</span>
@@ -340,15 +350,25 @@ function Room({ id, data, phase, setPhase }) {
                     {starters.map(([label, value]) => <button key={label} type="button" className="starter" onClick={() => insert(value)}>{label}</button>)}
                   </div>
                   <form className="ask" onSubmit={send}>
-                    <textarea ref={inputRef} rows={2} value={text} maxLength={2000} placeholder={state.turns === 0 ? `Mulai jelasin ${topic.title} ke Bobo…` : "Lanjutkan penjelasanmu…"} aria-label="Penjelasanmu untuk Bobo"
+                    <textarea ref={inputRef} rows={2} value={text} maxLength={2000} readOnly={voice.listening}
+                      placeholder={voice.listening ? "Bobo dengerin… ngomong aja, tulisannya muncul di sini" : state.turns === 0 ? `Mulai jelasin ${topic.title} ke Bobo…` : "Lanjutkan penjelasanmu…"}
+                      aria-label="Penjelasanmu untuk Bobo" className={voice.listening ? "is-listening" : ""}
                       onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} onChange={(e) => setText(e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && fine) { e.preventDefault(); send(); } }} />
+                    {voice.supported && (
+                      <button type="button" className={`mic ${voice.listening ? "on" : ""}`} disabled={busy}
+                        aria-pressed={voice.listening} aria-label={voice.listening ? "Selesai bicara" : "Bicara ke Bobo"}
+                        title={voice.listening ? "Selesai bicara" : "Bicara ke Bobo (tanpa mengetik)"}
+                        onClick={() => { buzz(15); voice.toggle(); }}>
+                        <Icon name={voice.listening ? "stop" : "mic"} size={20} />
+                      </button>
+                    )}
                     <Btn kind="aqua" icon="send" busy={busy} disabled={!text.trim()} onClick={send} aria-label="Kirim">Kirim</Btn>
                   </form>
                 </>
               )}
               <div className="cc-foot">
-                <span className="muted small">{offline ? "Mode offline: penilaian dari aturan sederhana, bukan AI." : fine ? "Enter untuk kirim · Shift+Enter baris baru" : ""}</span>
+                <span className="muted small" aria-live="polite">{voice.listening ? "Mendengarkan… ketuk ■ kalau sudah selesai, lalu cek tulisannya sebelum kirim." : offline ? "Mode offline: penilaian dari aturan sederhana, bukan AI." : fine ? `Enter untuk kirim · Shift+Enter baris baru${voice.supported ? " · 🎙 untuk bicara" : ""}` : voice.supported ? "Ketuk 🎙 untuk bicara, tidak perlu mengetik." : ""}</span>
                 <Btn kind={allDone ? "aqua" : "ghost"} size="sm" iconRight="right" disabled={state.turns < 1 || busy} onClick={toTransfer}>{review ? "Selesai mengingatkan" : "Selesai, uji solo"}</Btn>
               </div>
             </div>
