@@ -24,3 +24,5 @@ Thumbs.db
 
 # database dumps on the VPS
 backups/
+.env.bak-*
+.env.new.*
