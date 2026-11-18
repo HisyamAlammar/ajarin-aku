@@ -8,6 +8,7 @@ import asyncio
 import logging
 import uuid
 
+from . import llm
 from .agents import bobo, evaluator, offline
 from .config import settings
 from .models import EvaluationResult, Message, SessionState, TurnOut, now, public
@@ -100,20 +101,28 @@ async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
     expected = state.version
     before = dict(state.status)
 
-    if settings.offline:
-        result = offline.evaluate(topic, state, text)
-        reply_text = None
-    else:
-        bobo_task = asyncio.create_task(bobo.respond(topic, state, text))
-        eval_task = asyncio.create_task(evaluator.evaluate(topic, state, text))
-        reply_text, result = await asyncio.gather(bobo_task, eval_task, return_exceptions=True)
-        if isinstance(result, BaseException):
-            log.warning("evaluator failed: %r", result)
-            result = EvaluationResult(verdicts=[], misconception="not_addressed")
-            result = evaluator.clean(topic, result, text)
-        if isinstance(reply_text, BaseException) or not reply_text:
+    eval_provider = llm.provider_for("evaluator")
+    bobo_provider = llm.provider_for("bobo")
+
+    async def judge() -> EvaluationResult:
+        if eval_provider is None:
+            return offline.evaluate(topic, state, text)
+        return await evaluator.evaluate(eval_provider, topic, state, text)
+
+    async def reply() -> str | None:
+        if bobo_provider is None:
+            return None
+        return await bobo.respond(bobo_provider, topic, state, text)
+
+    with llm.collect_usage() as usage:
+        reply_text, result = await asyncio.gather(reply(), judge(), return_exceptions=True)
+    if isinstance(result, BaseException):
+        log.warning("evaluator failed: %r", result)
+        result = evaluator.clean(topic, EvaluationResult(verdicts=[], misconception="not_addressed"), text)
+    if isinstance(reply_text, BaseException) or not reply_text:
+        if isinstance(reply_text, BaseException):
             log.warning("bobo failed: %r", reply_text)
-            reply_text = None
+        reply_text = None
 
     apply_evaluation(topic, state, result)
     state.turns += 1
@@ -132,7 +141,10 @@ async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
             "verdicts": [v.model_dump() for v in result.verdicts],
             "misconception": result.misconception,
             "status_after": state.status,
-            "offline": settings.offline,
+            "offline": eval_provider is None,
+            "providers": {"evaluator": getattr(eval_provider, "label", "offline"),
+                          "bobo": getattr(bobo_provider, "label", "offline")},
+            "usage": usage,
             "at": now().isoformat(),
         },
     )
@@ -141,7 +153,7 @@ async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
         mood=mood_for(before, state, result),
         verdicts=[v for v in result.verdicts if v.verdict != "not_addressed"],
         state=public(state),
-        offline=settings.offline,
+        offline=eval_provider is None,
     )
 
 
