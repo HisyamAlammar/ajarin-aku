@@ -11,13 +11,17 @@ import re
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from . import extract, orchestrator, ratelimit
+import asyncio
+import logging
+
+from . import extract, files, orchestrator, ratelimit, turnstile
 from .deps import owner, store
-from .models import Chapter, MapVersion, MaterialMap, Project, now, public
+from .models import MAX_MAP_VERSIONS, Chapter, MapVersion, MaterialMap, Project, now, public
 from .projects import (MASTERED, chapter_card, learning, new_id, next_step, review_topic, session_summary, stats,
                        topic_from_map, validate_map)
 
 router = APIRouter(prefix="/api")
+log = logging.getLogger("ajarin.projects")
 
 COLORS = ("teal", "coral", "yellow", "mint", "violet", "sky")
 MAX_CHAPTERS = 40
@@ -130,8 +134,26 @@ async def _checked(ch: Chapter, mp: MaterialMap) -> MaterialMap:
     return mp
 
 
-async def _start_mapping(ch: Chapter, project: Project, material: extract.Material, tasks: BackgroundTasks) -> None:
+async def _store_original(ch: Chapter, material: extract.Material, data: bytes) -> str | None:
+    """Keep the uploaded PDF in R2 when it is configured. A storage failure never blocks the upload:
+    the map only needs the text, so the student just won't get the "open original" button."""
+    if not files.enabled() or material.kind != "pdf":
+        return None
+    key = files.new_key(ch.id)
+    try:
+        await files.put_pdf(key, data)
+    except Exception as e:
+        log.warning("could not store the original PDF of chapter %s (%s)", ch.id, e)
+        return None
+    return key
+
+
+async def _start_mapping(ch: Chapter, project: Project, material: extract.Material, tasks: BackgroundTasks,
+                         file: str | None = None, keep_file: bool = False) -> None:
+    """keep_file: re-mapping the same material keeps its stored original; a new upload replaces it."""
+    old = ch.material.file if ch.material else None
     ch.material = material.info()
+    ch.material.file = old if keep_file else file
     ch.status, ch.error, ch.map, ch.steps = "mapping", None, None, extract.fresh_steps()
     ch.steps[0].state = "running"
     ch.updated_at = now()
@@ -139,6 +161,8 @@ async def _start_mapping(ch: Chapter, project: Project, material: extract.Materi
     await store.set_material_text(ch.id, None if material.scanned else material.marked_text())
     await _touch(project)
     tasks.add_task(extract.run, store, ch.id, material)
+    if old and old != ch.material.file:
+        await files.delete([old])
 
 
 # ---------------------------------------------------------------- projects
@@ -154,7 +178,8 @@ async def list_projects(who: str = Depends(owner)):
     return out
 
 
-@router.post("/projects", status_code=201)
+@router.post("/projects", status_code=201,
+             dependencies=[Depends(ratelimit.limit_edits), Depends(turnstile.human("create_project"))])
 async def create_project(body: ProjectIn, who: str = Depends(owner)):
     if len(await store.list_projects(who)) >= 50:
         raise HTTPException(409, "Batas 50 proyek tercapai. Hapus proyek lama dulu.")
@@ -186,7 +211,10 @@ async def patch_project(project_id: str, body: ProjectPatch, who: str = Depends(
 
 @router.delete("/projects/{project_id}", status_code=204)
 async def delete_project(project_id: str, who: str = Depends(owner)):
-    await store.delete_project((await _project(project_id, who)).id)
+    p = await _project(project_id, who)
+    keys = [ch.material.file for ch in await store.list_chapters(p.id) if ch.material]
+    await store.delete_project(p.id)
+    await files.delete(keys)
 
 
 # ---------------------------------------------------------------- chapters
@@ -236,11 +264,13 @@ async def patch_chapter(chapter_id: str, body: ChapterPatch, who: str = Depends(
 async def delete_chapter(chapter_id: str, who: str = Depends(owner)):
     ch, p = await _chapter(chapter_id, who)
     await store.delete_chapter(ch.id)
+    await files.delete([ch.material.file if ch.material else None])
     await _touch(p)
 
 
 # ---------------------------------------------------------------- material and map
-@router.post("/chapters/{chapter_id}/material", status_code=202)
+@router.post("/chapters/{chapter_id}/material", status_code=202,
+             dependencies=[Depends(ratelimit.limit_uploads), Depends(turnstile.human("upload"))])
 async def upload_material(chapter_id: str, tasks: BackgroundTasks, who: str = Depends(owner),
                           file: UploadFile | None = File(default=None), text: str | None = Form(default=None),
                           name: str | None = Form(default=None)):
@@ -248,20 +278,24 @@ async def upload_material(chapter_id: str, tasks: BackgroundTasks, who: str = De
     if ch.status == "mapping":
         raise HTTPException(409, "Materi bab ini sedang dipetakan. Tunggu sampai selesai.")
     try:
+        data = b""
         if file is not None:
             data = await file.read(extract.MAX_BYTES + 1)
-            material = extract.read_pdf(data, (file.filename or "materi.pdf")[:120])
+            # pypdf is pure Python and can take seconds on a 150-page file: parse in a thread so that
+            # one upload does not freeze every other request on the event loop.
+            material = await asyncio.to_thread(extract.read_pdf, data, (file.filename or "materi.pdf")[:120])
         elif text:
             material = extract.read_text(text, (name or "Teks yang ditempel")[:120])
         else:
             raise extract.MaterialError("Pilih file PDF atau tempel teks materinya.")
     except extract.MaterialError as e:
         raise HTTPException(422, str(e))
-    await _start_mapping(ch, p, material, tasks)
+    await _start_mapping(ch, p, material, tasks, file=await _store_original(ch, material, data))
     return await _chapter_view(ch, p)
 
 
-@router.post("/chapters/{chapter_id}/remap", status_code=202)
+@router.post("/chapters/{chapter_id}/remap", status_code=202,
+             dependencies=[Depends(ratelimit.limit_uploads), Depends(turnstile.human("remap"))])
 async def remap(chapter_id: str, tasks: BackgroundTasks, who: str = Depends(owner)):
     ch, p = await _chapter(chapter_id, who)
     if ch.status == "mapping":
@@ -269,7 +303,7 @@ async def remap(chapter_id: str, tasks: BackgroundTasks, who: str = Depends(owne
     text = await store.get_material_text(ch.id)
     if not text:
         raise HTTPException(409, "Teks materi tidak tersimpan (misalnya PDF hasil scan). Unggah ulang file-nya.")
-    await _start_mapping(ch, p, _material_from_saved(ch, text), tasks)
+    await _start_mapping(ch, p, _material_from_saved(ch, text), tasks, keep_file=True)
     return await _chapter_view(ch, p)
 
 
@@ -279,7 +313,16 @@ async def material_text(chapter_id: str, who: str = Depends(owner)):
     return {"material": ch.material, "text": await store.get_material_text(ch.id)}
 
 
-@router.put("/chapters/{chapter_id}/map")
+@router.get("/chapters/{chapter_id}/material/file")
+async def material_file(chapter_id: str, who: str = Depends(owner)):
+    """A short-lived link to the original PDF, handed out only to the chapter's owner."""
+    ch, _ = await _chapter(chapter_id, who)
+    if not (ch.material and ch.material.file and files.enabled()):
+        raise HTTPException(404, "File asli bab ini tidak disimpan.")
+    return {"url": files.link(ch.material.file, ch.material.name), "expires_in": files.LINK_SECONDS}
+
+
+@router.put("/chapters/{chapter_id}/map", dependencies=[Depends(ratelimit.limit_edits)])
 async def save_map(chapter_id: str, body: MapIn, who: str = Depends(owner)):
     ch, p = await _chapter(chapter_id, who)
     if ch.status in ("empty", "mapping"):
@@ -294,9 +337,14 @@ async def save_map(chapter_id: str, body: MapIn, who: str = Depends(owner)):
     return view
 
 
-@router.post("/chapters/{chapter_id}/map/approve")
+@router.post("/chapters/{chapter_id}/map/approve", dependencies=[Depends(ratelimit.limit_edits)])
 async def approve_map(chapter_id: str, body: ApproveIn, who: str = Depends(owner)):
     ch, p = await _chapter(chapter_id, who)
+    if ch.status in ("empty", "mapping", "failed"):
+        raise HTTPException(409, "Belum ada peta untuk disetujui.")
+    if ch.map_version >= MAX_MAP_VERSIONS:
+        raise HTTPException(409, f"Satu bab menyimpan paling banyak {MAX_MAP_VERSIONS} versi peta. "
+                                 "Buat bab baru kalau materinya berubah banyak.")
     mp = await _checked(ch, body.map) if body.map else ch.map
     if mp is None:
         raise HTTPException(409, "Belum ada peta untuk disetujui.")
@@ -321,7 +369,8 @@ async def map_version(chapter_id: str, version: int, who: str = Depends(owner)):
 
 
 # ---------------------------------------------------------------- teaching
-@router.post("/chapters/{chapter_id}/sessions", dependencies=[Depends(ratelimit.limit_sessions)])
+@router.post("/chapters/{chapter_id}/sessions",
+             dependencies=[Depends(ratelimit.limit_sessions), Depends(turnstile.human("start_session"))])
 async def start_session(chapter_id: str, body: StartIn, who: str = Depends(owner)):
     ch, p = await _chapter(chapter_id, who)
     versions = await store.list_map_versions(ch.id)
@@ -334,7 +383,8 @@ async def start_session(chapter_id: str, body: StartIn, who: str = Depends(owner
     return {"state": public(state), "opening": state.history[0].text, "topic": orchestrator.public_topic(topic)}
 
 
-@router.post("/chapters/{chapter_id}/reviews", dependencies=[Depends(ratelimit.limit_sessions)])
+@router.post("/chapters/{chapter_id}/reviews",
+             dependencies=[Depends(ratelimit.limit_sessions), Depends(turnstile.human("start_review"))])
 async def start_review(chapter_id: str, who: str = Depends(owner)):
     """'Bobo lupa': re-teach a few concepts of a mastered chapter from memory."""
     ch, p = await _chapter(chapter_id, who)

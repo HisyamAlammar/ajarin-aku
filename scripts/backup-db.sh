@@ -5,10 +5,11 @@
 # Cron (as the deploy user):  15 3 * * * cd /opt/ajarin-aku && bash scripts/backup-db.sh >> backups/backup.log 2>&1
 # Restore:  docker compose exec -T db pg_restore -U ajarin -d ajarin --clean --if-exists < backups/<file>.dump
 set -euo pipefail
+umask 077   # dumps hold every student's transcripts: readable by the deploy user only
 cd "$(dirname "$0")/.."
 
 KEEP_DAYS="${KEEP_DAYS:-14}"
-mkdir -p backups
+mkdir -p backups && chmod 700 backups
 file="backups/ajarin-$(date +%Y%m%d-%H%M).dump"
 
 docker compose exec -T db pg_dump -U ajarin -d ajarin --format=custom > "$file"

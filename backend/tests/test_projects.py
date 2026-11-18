@@ -181,19 +181,19 @@ def test_teach_a_chapter_then_history_and_progress():
     sid = start["state"]["id"]
     assert start["topic"]["title"] == "Limit" and "criterion" not in str(start["topic"])
     assert "Bobo" in start["opening"]
-    full = client.get(f"/api/sessions/{sid}").json()
+    full = client.get(f"/api/sessions/{sid}", headers=ME).json()
     assert full["state"]["chapter_id"] == cid and full["history"][0]["role"] == "bobo"
     assert full["topic"]["belief"] in start["opening"] and full["max_turns"] >= 1 and full["confidence"] == 7
 
-    out = client.post(f"/api/sessions/{sid}/turns", json={"text": "Limit kiri dihitung dari nilai yang lebih kecil, limit kanan dari nilai yang lebih besar, dan limit ada kalau keduanya sama."}).json()
+    out = client.post(f"/api/sessions/{sid}/turns", json={"text": "Limit kiri dihitung dari nilai yang lebih kecil, limit kanan dari nilai yang lebih besar, dan limit ada kalau keduanya sama."}, headers=ME).json()
     assert any(v == "understood" for v in out["state"]["status"].values())
     assert out["bobo"].count("?") <= 2 and "kata kunci" not in str(out["verdicts"])  # one reaction, one question
 
-    q = client.get(f"/api/sessions/{sid}/transfer-question").json()
+    q = client.get(f"/api/sessions/{sid}/transfer-question", headers=ME).json()
     assert q["kind"] == "choice" and len(q["options"]) == 4 and "answer" not in q
-    t = client.post(f"/api/sessions/{sid}/transfer", json={"answer": 0}).json()
+    t = client.post(f"/api/sessions/{sid}/transfer", json={"answer": 0}, headers=ME).json()
     assert "explanation" in t
-    rep = client.get(f"/api/sessions/{sid}/report").json()
+    rep = client.get(f"/api/sessions/{sid}/report", headers=ME).json()
     assert rep["chapter_id"] == cid and rep["map_version"] == 1
     assert rep["misconception"]["belief"] == full["topic"]["belief"] and rep["confidence"] == 7
     assert rep["reread"] and all("hal." not in r for r in rep["reread"])  # pasted text has no page numbers
@@ -299,8 +299,8 @@ def mastered_chapter():
     upload_text(cid)
     approve(cid, KEYWORD_MAP)
     sid = client.post(f"/api/chapters/{cid}/sessions", json={"confidence": 6}, headers=ME).json()["state"]["id"]
-    client.post(f"/api/sessions/{sid}/turns", json={"text": EVERYTHING})
-    assert client.post(f"/api/sessions/{sid}/transfer", json={"answer": 0}).json()["correct"] is True
+    client.post(f"/api/sessions/{sid}/turns", json={"text": EVERYTHING}, headers=ME)
+    assert client.post(f"/api/sessions/{sid}/transfer", json={"answer": 0}, headers=ME).json()["correct"] is True
     return cid
 
 
@@ -332,17 +332,17 @@ def test_reminder_asks_a_few_concepts_with_the_old_belief_and_moves_the_schedule
     start = client.post(f"/api/chapters/{cid}/reviews", headers=ME)
     assert start.status_code == 200, start.text
     sid = start.json()["state"]["id"]
-    full = client.get(f"/api/sessions/{sid}").json()
+    full = client.get(f"/api/sessions/{sid}", headers=ME).json()
     ids = [c["id"] for c in full["topic"]["concepts"]]
     assert full["kind"] == "review" and full["max_turns"] == 8 and "k1" in ids and len(ids) == 3
     assert "Limit sama dengan nilai fungsinya." in start.json()["opening"] and "tanpa buka catatan" in start.json()["opening"]
-    assert client.post(f"/api/sessions/{sid}/review/finish").status_code == 409  # teach at least once first
-    client.post(f"/api/sessions/{sid}/turns", json={"text": EVERYTHING})
-    done = client.post(f"/api/sessions/{sid}/review/finish").json()
+    assert client.post(f"/api/sessions/{sid}/review/finish", headers=ME).status_code == 409  # teach at least once first
+    client.post(f"/api/sessions/{sid}/turns", json={"text": EVERYTHING}, headers=ME)
+    done = client.post(f"/api/sessions/{sid}/review/finish", headers=ME).json()
     assert done["ok"] is True
     after = learn(cid)
     assert after["status"] == "remembered" and after["review"]["stage"] == 1 and after["review"]["due"] is False
-    rep = client.get(f"/api/sessions/{sid}/report").json()
+    rep = client.get(f"/api/sessions/{sid}/report", headers=ME).json()
     assert rep["kind"] == "review" and rep["ok"] is True and rep["next"]["stage"] == 1 and rep["misconception"]["fixed"]
     history = client.get(f"/api/chapters/{cid}", headers=ME).json()["sessions"]
     assert [h["kind"] for h in history] == ["review", "teach"] and history[0]["review_ok"] is True
@@ -354,7 +354,7 @@ def test_failed_reminder_comes_back_soon_and_only_mastered_chapters_get_one(monk
     with_days(monkeypatch, (0.0,), retry=0.0)
     cid = mastered_chapter()
     sid = client.post(f"/api/chapters/{cid}/reviews", headers=ME).json()["state"]["id"]
-    client.post(f"/api/sessions/{sid}/turns", json={"text": "aku lupa semuanya"})
-    assert client.post(f"/api/sessions/{sid}/review/finish").json()["ok"] is False
+    client.post(f"/api/sessions/{sid}/turns", json={"text": "aku lupa semuanya"}, headers=ME)
+    assert client.post(f"/api/sessions/{sid}/review/finish", headers=ME).json()["ok"] is False
     after = learn(cid)
     assert after["status"] == "review_due" and after["review"]["stage"] == 0 and after["review"]["last_ok"] is False

@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from datetime import timedelta
 
 from . import llm
 from .agents import bobo, evaluator, offline
@@ -40,6 +41,15 @@ log = logging.getLogger("ajarin-aku")
 
 class SessionError(Exception):
     """A request that does not fit the session's current phase."""
+
+
+# A turn costs two AI calls. It claims the session first, so parallel requests cannot each buy their own calls.
+# The claim ends when the turn is saved, or by itself after this long if the request died on the way.
+TURN_LOCK = timedelta(seconds=90)
+
+
+def _busy(state: SessionState) -> bool:
+    return bool(state.busy_until and state.busy_until > now())
 
 
 def new_state(topic: dict, confidence: int) -> SessionState:
@@ -102,9 +112,10 @@ def mood_for(before: dict[str, str], state: SessionState, result: EvaluationResu
     return "confused" if all(v.verdict == "not_addressed" for v in result.verdicts) else "neutral"
 
 
-async def start(store: Store, topic_id: str, confidence: int) -> SessionState:
+async def start(store: Store, topic_id: str, confidence: int, *, owner: str) -> SessionState:
     topic = get_topic(topic_id)
     state = new_state(topic, confidence)
+    state.owner = owner
     await store.create(state)
     return state
 
@@ -138,11 +149,22 @@ async def finish_review(store: Store, session_id: str) -> SessionState:
         raise SessionError("Sesi pengingat ini sudah selesai.")
     if state.turns < 1:
         raise SessionError("Ingatkan Bobo minimal satu kali dulu.")
+    if _busy(state):
+        raise SessionError("Bobo masih menjawab giliran terakhirmu. Tunggu sebentar.")
     expected = state.version
     state.phase = "done"
     state.ended_at = now()
     state.review_ok = all(st == "understood" for st in state.status.values())
     return await store.save(state, expected)
+
+
+async def _release(store: Store, state: SessionState) -> None:
+    """Give the session back after a turn that died before it could be saved (best effort)."""
+    try:
+        state.busy_until = None
+        await store.save(state, state.version)
+    except Exception:
+        pass  # the claim expires on its own
 
 
 async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
@@ -156,6 +178,12 @@ async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
     if state.turns >= limit:
         raise SessionError(f"Batas {limit} giliran tercapai. Lanjutkan ke langkah berikutnya.")
 
+    if _busy(state):
+        raise SessionError("Bobo masih menjawab giliran sebelumnya. Tunggu sebentar.")
+    # Claim the turn before any AI call. The save only succeeds if nobody else saved since we read the state,
+    # so of several parallel requests exactly one gets here (the others get Conflict, which the API answers with 409).
+    state.busy_until = now() + TURN_LOCK
+    state = await store.save(state, state.version)
     expected = state.version
     before = dict(state.status)
 
@@ -172,8 +200,12 @@ async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
             return None
         return await bobo.respond(bobo_provider, topic, state, text)
 
-    with llm.collect_usage() as usage:
-        reply_text, result = await asyncio.gather(reply(), judge(), return_exceptions=True)
+    try:
+        with llm.collect_usage() as usage:
+            reply_text, result = await asyncio.gather(reply(), judge(), return_exceptions=True)
+    except BaseException:
+        await _release(store, state)
+        raise
     failed = {"evaluator": isinstance(result, BaseException), "bobo": isinstance(reply_text, BaseException)}
     if failed["evaluator"]:
         log.warning("evaluator failed: %r", result)
@@ -184,6 +216,7 @@ async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
         reply_text = None
 
     apply_evaluation(topic, state, result)
+    state.busy_until = None
     state.turns += 1
     if reply_text is None:
         reply_text = offline.reply(topic, before, state, result)
@@ -225,6 +258,8 @@ async def answer_transfer(store: Store, session_id: str, answer: int) -> dict:
         raise SessionError("Ajari Bobo minimal satu kali sebelum uji mandiri.")
     if state.transfer_answer is not None:
         raise SessionError("Uji mandiri sudah dijawab.")
+    if _busy(state):
+        raise SessionError("Bobo masih menjawab giliran terakhirmu. Tunggu sebentar.")
     topic = topic_of(state)
     transfer = topic["transfer"]
     expected = state.version

@@ -131,7 +131,7 @@ export default function MapTab({ v, set, confirm, onStart }) {
         <section className="map-summary">
           <span className="label">{editing ? "mengedit peta" : old ? `peta v${old.version}` : ch.status === "ready" ? `peta v${ch.map_version} · disetujui` : "draf peta · belum disetujui"}</span>
           {editing ? (
-            <textarea className="ed-summary" rows={2} value={draft.summary} onChange={(e) => edit((m) => { m.summary = e.target.value; })} aria-label="Ringkasan materi" placeholder="Ringkasan singkat materi" />
+            <textarea className="ed-summary" rows={2} maxLength={2000} value={draft.summary} onChange={(e) => edit((m) => { m.summary = e.target.value; })} aria-label="Ringkasan materi" placeholder="Ringkasan singkat materi" />
           ) : (
             map.summary && <p className="summary">{map.summary}</p>
           )}
@@ -306,10 +306,10 @@ function ConceptEdit({ c, i, n, edit }) {
       <div className="ed-grid">
         <label className="field"><span>Label singkat <em>untuk chip</em></span><input value={c.short} maxLength={40} onChange={(e) => at((x) => { x.short = e.target.value; })} /></label>
         <label className="field"><span>Kata kunci <em>pisahkan dengan koma</em></span>
-          <input defaultValue={c.keywords.join(", ")} onBlur={(e) => at((x) => { x.keywords = e.target.value.split(",").map((k) => k.trim().toLowerCase()).filter(Boolean).slice(0, 10); })} />
+          <input defaultValue={c.keywords.join(", ")} onBlur={(e) => at((x) => { x.keywords = e.target.value.split(",").map((k) => k.trim().toLowerCase().slice(0, 60)).filter(Boolean).slice(0, 12); })} />
         </label>
       </div>
-      <label className="field"><span>Penjelasan</span><textarea rows={2} value={c.explanation} onChange={(e) => at((x) => { x.explanation = e.target.value; })} /></label>
+      <label className="field"><span>Penjelasan</span><textarea rows={2} maxLength={2000} value={c.explanation} onChange={(e) => at((x) => { x.explanation = e.target.value; })} /></label>
       <label className="field"><span>Dianggap paham kalau… <em>ini yang dicek Evaluator</em></span><textarea rows={2} maxLength={600} value={c.criterion} onChange={(e) => at((x) => { x.criterion = e.target.value; })} /></label>
       {c.sources.length > 0 && (
         <div className="srcs">
@@ -360,7 +360,7 @@ function MisEdit({ m, i, map, edit }) {
         })}><Icon name="trash" size={15} /></button>
       </div>
       <label className="field"><span>Keyakinan keliru <em>seperti diucapkan mahasiswa</em></span><textarea rows={2} maxLength={400} value={m.belief} onChange={(e) => at((x) => { x.belief = e.target.value; })} /></label>
-      <label className="field"><span>Kenapa sering terjadi</span><input value={m.why_common} onChange={(e) => at((x) => { x.why_common = e.target.value; })} /></label>
+      <label className="field"><span>Kenapa sering terjadi</span><input maxLength={600} value={m.why_common} onChange={(e) => at((x) => { x.why_common = e.target.value; })} /></label>
       <label className="field"><span>Pertanyaan pancingan Bobo</span><textarea rows={2} maxLength={400} value={m.probe} onChange={(e) => at((x) => { x.probe = e.target.value; })} /></label>
     </div>
   );
@@ -392,7 +392,7 @@ function TransferEdit({ t, edit }) {
           <div key={i} className="opt-row">
             <input type="radio" name="ans" checked={t.answer === i} onChange={() => at((x) => { x.answer = i; })} aria-label={`Pilihan ${String.fromCharCode(65 + i)} benar`} />
             <span className="mono">{String.fromCharCode(65 + i)}</span>
-            <input value={o} onChange={(e) => at((x) => { x.options[i] = e.target.value; })} aria-label={`Pilihan ${String.fromCharCode(65 + i)}`} />
+            <input value={o} maxLength={300} onChange={(e) => at((x) => { x.options[i] = e.target.value; })} aria-label={`Pilihan ${String.fromCharCode(65 + i)}`} />
             <button type="button" className="iconbtn danger" aria-label="Hapus pilihan" disabled={t.options.length <= 2} onClick={() => at((x) => {
               x.options.splice(i, 1);
               if (x.answer === i) x.answer = 0; else if (x.answer > i) x.answer -= 1;
@@ -401,7 +401,7 @@ function TransferEdit({ t, edit }) {
         ))}
         {t.options.length < 6 && <Btn kind="ghost" size="sm" icon="plus" onClick={() => at((x) => { x.options.push(""); })}>Tambah pilihan</Btn>}
       </fieldset>
-      <label className="field"><span>Pembahasan <em>muncul setelah dijawab</em></span><textarea rows={2} value={t.explanation} onChange={(e) => at((x) => { x.explanation = e.target.value; })} /></label>
+      <label className="field"><span>Pembahasan <em>muncul setelah dijawab</em></span><textarea rows={2} maxLength={1000} value={t.explanation} onChange={(e) => at((x) => { x.explanation = e.target.value; })} /></label>
     </div>
   );
 }

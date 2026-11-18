@@ -4,14 +4,15 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import llm, orchestrator, ratelimit
+from . import files, llm, orchestrator, ratelimit, turnstile
 from .api_projects import router as projects_router
 from .config import settings
-from .deps import store
-from .models import CreateSessionIn, TransferIn, TurnIn, TurnOut, public
+from .deps import owner, store
+from .models import CreateSessionIn, SessionState, TransferIn, TurnIn, TurnOut, public
 from .projects import review_plan
 from .report import build_report
 from .store import Conflict
@@ -30,10 +31,13 @@ async def lifespan(_app: FastAPI):
         llm.configure(settings)  # raises if a configured provider has no key
         if not await store.ping():
             raise RuntimeError("cannot reach the database at DATABASE_URL")
-    log.info("store=%s agents=%s", settings.store, llm.describe())
+        if not turnstile.enabled():
+            log.warning("TURNSTILE_OPTIONAL=1: expensive actions are protected by rate limits only")
+    log.info("store=%s agents=%s turnstile=%s", settings.store, llm.describe(), turnstile.enabled())
     yield
     await store.close()
     await ratelimit.close()
+    await turnstile.close()
 
 
 app = FastAPI(title="Ajarin Aku API", version="0.2.0", lifespan=lifespan)
@@ -41,13 +45,39 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Content-Type", "X-Ajarin-Client"],
+    allow_headers=["Content-Type", "X-Ajarin-Client", turnstile.HEADER],
+    expose_headers=["X-Human-Check", "Retry-After"],
 )
 app.include_router(projects_router)
 
 
+async def mine(session_id: str, who: str = Depends(owner)) -> SessionState:
+    """Session routes only work for the browser that started the session. A session id appears in the address bar
+    (#/sesi/<id>), so knowing it must not be enough to read the transcript or answer for the student.
+    Another owner gets the same 404 as a session that does not exist."""
+    state = await store.get(session_id)
+    if state is None or state.owner != who:
+        raise _not_found(session_id)
+    return state
+
+
 def _not_found(session_id: str) -> HTTPException:
     return HTTPException(404, f"Sesi {session_id} tidak ditemukan.")
+
+
+JSON_BODY_LIMIT = 1_000_000  # bytes; only PDF/text uploads (.../material) may be bigger, and they have their own cap
+
+
+@app.middleware("http")
+async def limit_json_bodies(request: Request, call_next):
+    """Refuse oversized bodies before rate limits, Turnstile or owner checks spend any work on them.
+    Caddy enforces the same limits in production; this covers running without it. A body sent without
+    a Content-Length (chunked) is left to Caddy."""
+    if request.method in ("POST", "PUT", "PATCH") and not request.url.path.endswith("/material"):
+        size = request.headers.get("content-length", "")
+        if size.isdigit() and int(size) > JSON_BODY_LIMIT:
+            return JSONResponse({"detail": "Isian terlalu besar."}, status_code=413)
+    return await call_next(request)
 
 
 @app.get("/api/health")
@@ -60,8 +90,16 @@ async def health():
         "store": settings.store,
         "db": db_ok,
         "redis": redis_ok,
+        "turnstile": turnstile.enabled(),
+        "files": files.enabled(),
         "agents": llm.describe(),
     }
+
+
+@app.get("/api/config")
+async def public_config():
+    """Public settings the web app needs at runtime (one image serves every environment)."""
+    return {"turnstile_site_key": turnstile.site_key()}
 
 
 @app.get("/api/topics")
@@ -78,16 +116,17 @@ async def topics():
     ]
 
 
-@app.post("/api/sessions", dependencies=[Depends(ratelimit.limit_sessions)])
-async def create_session(body: CreateSessionIn):
+@app.post("/api/sessions", dependencies=[Depends(ratelimit.limit_sessions), Depends(turnstile.human("start_session"))])
+async def create_session(body: CreateSessionIn, who: str = Depends(owner)):
     try:
-        state = await orchestrator.start(store, body.topic_id, body.confidence)
+        state = await orchestrator.start(store, body.topic_id, body.confidence, owner=who)
     except KeyError:
         raise HTTPException(404, f"Topik {body.topic_id} tidak ada.")
     return {"state": public(state), "opening": state.history[0].text, "offline": llm.is_offline("evaluator")}
 
 
-@app.post("/api/sessions/{session_id}/turns", response_model=TurnOut, dependencies=[Depends(ratelimit.limit_turns)])
+@app.post("/api/sessions/{session_id}/turns", response_model=TurnOut,
+          dependencies=[Depends(ratelimit.limit_turns), Depends(mine)])
 async def turn(session_id: str, body: TurnIn):
     try:
         return await orchestrator.run_turn(store, session_id, body.text.strip())
@@ -99,7 +138,7 @@ async def turn(session_id: str, body: TurnIn):
         raise HTTPException(409, "Sesi sedang diperbarui dari tempat lain. Coba kirim lagi.")
 
 
-@app.post("/api/sessions/{session_id}/transfer")
+@app.post("/api/sessions/{session_id}/transfer", dependencies=[Depends(mine)])
 async def transfer(session_id: str, body: TransferIn):
     try:
         return await orchestrator.answer_transfer(store, session_id, body.answer)
@@ -111,7 +150,7 @@ async def transfer(session_id: str, body: TransferIn):
         raise HTTPException(409, "Sesi sedang diperbarui dari tempat lain. Coba lagi.")
 
 
-@app.post("/api/sessions/{session_id}/review/finish")
+@app.post("/api/sessions/{session_id}/review/finish", dependencies=[Depends(mine)])
 async def finish_review(session_id: str):
     """End a 'Bobo lupa' reminder. It succeeds when every concept it asked about is understood again."""
     try:
@@ -126,11 +165,8 @@ async def finish_review(session_id: str):
 
 
 @app.get("/api/sessions/{session_id}")
-async def get_session(session_id: str):
+async def get_session(state: SessionState = Depends(mine)):
     """Everything the teaching page needs to resume after a reload."""
-    state = await store.get(session_id)
-    if state is None:
-        raise _not_found(session_id)
     return {
         "state": public(state),
         "topic": orchestrator.public_topic(orchestrator.topic_of(state)),
@@ -144,10 +180,7 @@ async def get_session(session_id: str):
 
 
 @app.get("/api/sessions/{session_id}/transfer-question")
-async def transfer_question(session_id: str):
-    state = await store.get(session_id)
-    if state is None:
-        raise _not_found(session_id)
+async def transfer_question(state: SessionState = Depends(mine)):
     t = orchestrator.topic_of(state)["transfer"]
     out = {"kind": t.get("kind", "trace"), "question": t["question"], "options": t["options"]}
     for key in ("array", "target"):
@@ -157,10 +190,7 @@ async def transfer_question(session_id: str):
 
 
 @app.get("/api/sessions/{session_id}/report")
-async def report(session_id: str):
-    state = await store.get(session_id)
-    if state is None:
-        raise _not_found(session_id)
+async def report(state: SessionState = Depends(mine)):
     if state.kind == "review":
         return await _review_report(state)
     rep = build_report(orchestrator.topic_of(state), state)

@@ -68,6 +68,8 @@ jobs:
         run: |
           cp .env.example .env
           sed -i 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci-only-password/' .env
+          # Tiny session limit so the rate-limit checks below need only a few requests.
+          sed -i 's/^RATE_SESSIONS_PER_HOUR=.*/RATE_SESSIONS_PER_HOUR=3/; s/^RATE_IP_FACTOR=.*/RATE_IP_FACTOR=1/' .env
           docker compose up -d --build --wait --wait-timeout 180
       - name: Health check through Caddy
         run: |
@@ -76,13 +78,55 @@ jobs:
             sleep 3
           done
           echo "$body" | python3 -c 'import json,sys; h=json.load(sys.stdin); assert h["db"] is True and h["redis"] is True and h["store"] == "postgres", h'
-      - name: One teaching turn end to end
+      - name: One teaching turn end to end, and another browser cannot touch the session
         run: |
-          sid=$(curl -fsSk -X POST https://localhost/api/sessions -H 'content-type: application/json' \
+          me='X-Ajarin-Client: ci-owner-browser-xxxxxxxx'
+          sid=$(curl -fsSk -X POST https://localhost/api/sessions -H 'content-type: application/json' -H "$me" \
                  -d '{"topic_id":"binary-search","confidence":5}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"]["id"])')
-          curl -fsSk -X POST "https://localhost/api/sessions/$sid/turns" -H 'content-type: application/json' \
+          curl -fsSk -X POST "https://localhost/api/sessions/$sid/turns" -H 'content-type: application/json' -H "$me" \
                -d '{"text":"Binary search hanya bisa dipakai kalau array sudah terurut."}'
+          code=$(curl -sk -o /dev/null -w '%{http_code}' "https://localhost/api/sessions/$sid" -H 'X-Ajarin-Client: ci-stranger-browser-xxxxxx')
+          [ "$code" = "404" ] || { echo "a stranger got $code"; exit 1; }
           curl -fsSk https://localhost/ | grep -qi '<div id="root"' && echo "web app served"
+      - name: Security headers, and a faked X-Forwarded-For does not dodge the rate limit
+        run: |
+          headers=$(curl -fsSk -D - -o /dev/null https://localhost/)
+          echo "$headers" | grep -qi '^content-security-policy:.*frame-ancestors' && echo "CSP set"
+          echo "$headers" | grep -qi '^x-content-type-options: nosniff'
+          ! echo "$headers" | grep -qi '^server:'
+          # The teaching-turn step used 1 of 3 sessions for this address. Two more pass, the third must be refused
+          # even though every request claims another IP and another browser.
+          for n in 1 2 3; do
+            code=$(curl -sk -o /dev/null -w '%{http_code}' -X POST https://localhost/api/sessions \
+                   -H 'content-type: application/json' -H "X-Forwarded-For: 198.51.100.$n" \
+                   -H "X-Ajarin-Client: ci-browser-number-$n-xxxxxxxx" -d '{"topic_id":"binary-search","confidence":5}')
+            echo "request $n: $code"; codes="$codes$code "
+          done
+          [ "$codes" = "200 200 429 " ]
+      - name: Cloudflare Tunnel mode (no published ports; the visitor IP comes from CF-Connecting-IP)
+        run: |
+          printf 'TUNNEL_TOKEN=ci\n' > .env.tunnel
+          docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml config --format json \
+            | python3 -c 'import json,sys; c=json.load(sys.stdin)["services"]; assert not c["web"].get("ports"), c["web"]; assert "cloudflared" in c; assert "TUNNEL_TOKEN" not in c["api"]["environment"]'
+          docker compose run --rm --no-deps --entrypoint caddy web validate --config /etc/caddy/Caddyfile.tunnel --adapter caddyfile
+          # Restart only Caddy in tunnel mode (no cloudflared in CI) and call it from inside the Docker network,
+          # the way cloudflared would.
+          docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml up -d --no-deps --wait web
+          docker compose exec -T api python - <<'PY'
+          import json, urllib.error, urllib.request
+          def start(visitor, n):
+              req = urllib.request.Request("http://web/api/sessions", method="POST",
+                  data=json.dumps({"topic_id": "binary-search", "confidence": 5}).encode(),
+                  headers={"content-type": "application/json", "CF-Connecting-IP": visitor,
+                           "X-Forwarded-For": "203.0.113.%d" % n, "X-Ajarin-Client": "ci-tunnel-browser-%d-xxxxxx" % n})
+              try:
+                  return urllib.request.urlopen(req, timeout=10).status
+              except urllib.error.HTTPError as e:
+                  return e.code
+          codes = [start("192.0.2.77", n) for n in range(4)] + [start("192.0.2.78", 9)]
+          print(codes)
+          assert codes == [200, 200, 200, 429, 200], codes
+          PY
       - name: Logs on failure
         if: failure()
         run: docker compose logs --tail 100

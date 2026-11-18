@@ -37,11 +37,11 @@ async def pg():
 
 @needs_db
 async def test_postgres_session_roundtrip_and_turn_log(pg):
-    state = await orchestrator.start(pg, "binary-search", 5)
+    state = await orchestrator.start(pg, "binary-search", 5, owner="test-owner-aaaaaaaa")
     out = await orchestrator.run_turn(pg, state.id, "Binary search hanya bisa dipakai kalau array sudah terurut.")
     assert out.state.status["sorted"] == "understood"
     again = await pg.get(state.id)
-    assert again.version == 1 and again.turns == 1 and again.history[-1].role == "bobo"
+    assert again.version == 2 and again.turns == 1  # one save claims the turn, one stores it and again.history[-1].role == "bobo"
     pool = await pg.pool()
     record = await pool.fetchval("SELECT record FROM turns WHERE session_id = $1 AND number = 1", state.id)
     assert '"offline": true' in record and '"usage": []' in record
@@ -49,7 +49,7 @@ async def test_postgres_session_roundtrip_and_turn_log(pg):
 
 @needs_db
 async def test_postgres_refuses_stale_save(pg):
-    state = await orchestrator.start(pg, "binary-search", 5)
+    state = await orchestrator.start(pg, "binary-search", 5, owner="test-owner-aaaaaaaa")
     first = await pg.get(state.id)
     second = await pg.get(state.id)
     await pg.save(first, expected_version=0)
@@ -101,9 +101,17 @@ def test_production_lists_what_is_missing():
                     gemini_api_key="", openai_api_key="", local_base_url="", agents=agents)
     problems = " | ".join(bare.production_problems())
     assert "DATABASE_URL" in problems and "REDIS_URL" in problems and "AI key" in problems
+    assert "TURNSTILE_SECRET_KEY is empty" in problems and "ALLOWED_ORIGINS still lists localhost" in problems
     ready = Settings(app_env="production", database_url="postgresql://x", store="postgres", redis_url="redis://r",
-                     anthropic_api_key="k", agents=agents)
+                     anthropic_api_key="k", agents=agents, turnstile_secret="0x4AAA-secret",
+                     turnstile_site_key="0x4AAA-site", turnstile_hostnames=["app.ajarin.test"],
+                     allowed_origins=["https://app.ajarin.test"])
     assert ready.production_problems() == []
+    # Secret without a hostname, or Turnstile left off on purpose:
+    no_host = Settings(**{**ready.__dict__, "turnstile_hostnames": []})
+    assert any("TURNSTILE_HOSTNAMES" in p for p in no_host.production_problems())
+    optional = Settings(**{**ready.__dict__, "turnstile_secret": "", "turnstile_site_key": "", "turnstile_optional": True})
+    assert optional.production_problems() == []
 
 
 @needs_db

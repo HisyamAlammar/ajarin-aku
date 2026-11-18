@@ -6,9 +6,11 @@ venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+dump.rdb
 
 # secrets
 .env
+.env.tunnel
 *.key.json
 gcp-key.json
 service-account*.json

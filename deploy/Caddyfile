@@ -1,24 +1,6 @@
-# DOMAIN comes from .env (for example app.ajarinaku.id). With a real domain pointed at the VPS,
-# Caddy fetches and renews the HTTPS certificate by itself. DOMAIN=localhost uses a local certificate.
+# Direct mode: visitors reach this VPS on ports 80/443 and Caddy gets the HTTPS certificate itself.
+# DOMAIN comes from .env (for example app.ajarinaku.id) and must point at the VPS. DOMAIN=localhost uses a local certificate.
+# Behind Cloudflare, use Caddyfile.tunnel instead (see deploy/CLOUDFLARE.md).
 {$DOMAIN:localhost} {
-	encode zstd gzip
-
-	handle /api/* {
-		reverse_proxy api:8000
-	}
-
-	handle {
-		root * /srv/app
-		try_files {path} /index.html
-		file_server
-	}
-
-	header {
-		Strict-Transport-Security "max-age=31536000"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		-Server
-	}
-
-	log
+	import /etc/caddy/app.caddy
 }

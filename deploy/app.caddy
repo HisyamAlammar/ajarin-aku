@@ -1,0 +1,66 @@
+# The site itself, shared by Caddyfile (direct HTTPS) and Caddyfile.tunnel (behind Cloudflare Tunnel).
+encode zstd gzip
+
+# PDF uploads are capped at 20 MB in the API; refuse anything bigger before it reaches Python.
+# Every other request body (JSON) is small; a concept map at its field limits is about 70 KB.
+@upload path_regexp ^/api/chapters/[^/]+/material$
+request_body @upload {
+	max_size 21MB
+}
+@small {
+	path /api/*
+	not path_regexp ^/api/chapters/[^/]+/material$
+}
+request_body @small {
+	max_size 1MB
+}
+
+handle /api/* {
+	reverse_proxy api:8000 {
+		# Exactly one address: the visitor as Caddy sees it (CF-Connecting-IP behind the tunnel,
+		# the TCP peer otherwise). Anything the visitor sent in X-Forwarded-For is dropped,
+		# so rate limits cannot be dodged by faking that header.
+		header_up X-Forwarded-For {client_ip}
+		header_up -CF-Connecting-IP
+		header_up -True-Client-IP
+		header_up -X-Real-IP
+	}
+}
+
+handle {
+	root * /srv/app
+	try_files {path} /index.html
+	file_server
+}
+
+# Built files carry a content hash in their name, so browsers may keep them for a year.
+@hashed path /assets/*
+header @hashed Cache-Control "public, max-age=31536000, immutable"
+
+header {
+	Strict-Transport-Security "max-age=31536000"
+	X-Content-Type-Options "nosniff"
+	X-Frame-Options "DENY"
+	Referrer-Policy "strict-origin-when-cross-origin"
+	Cross-Origin-Opener-Policy "same-origin"
+	Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+	# Turnstile (anti-bot) loads from challenges.cloudflare.com and runs in an iframe from there.
+	# Everything else, fonts included, comes from this domain. Inline scripts are not allowed.
+	Content-Security-Policy "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	-Server
+}
+
+# The access log keeps no secrets: the browser id works like a password until login exists, and a Turnstile
+# token is a one-time proof. Cookies and Authorization are removed too, in case login adds them later.
+log {
+	format filter {
+		wrap json
+		fields {
+			request>headers>X-Ajarin-Client delete
+			request>headers>X-Turnstile-Token delete
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			resp_headers>Set-Cookie delete
+		}
+	}
+}
