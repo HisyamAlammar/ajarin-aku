@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 from functools import lru_cache
 
-from .base import LLMError, Message, SystemPart, T, joined_system, normalize_turns, parse_json
+from .base import LLMError, Message, SystemPart, T, joined_system, normalize_turns, parse_json, refuse_pdf
 from .usage import record
 
 
@@ -23,6 +23,7 @@ class GeminiProvider:
         self._timeout = timeout
 
     def _contents(self, messages: list[Message]) -> list[dict]:
+        refuse_pdf(self.label, messages)
         return [
             {"role": "model" if m.role == "assistant" else "user", "parts": [{"text": m.text}]}
             for m in normalize_turns(messages)

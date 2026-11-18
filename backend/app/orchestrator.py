@@ -15,6 +15,22 @@ from .models import EvaluationResult, Message, SessionState, TurnOut, now, publi
 from .store import Store
 from .topics import get_topic
 
+
+def topic_of(state: SessionState) -> dict:
+    """Chapter sessions carry a snapshot of their approved map; demo sessions load the topic file."""
+    return state.topic or get_topic(state.topic_id)
+
+
+def public_topic(topic: dict) -> dict:
+    """What the student may see while teaching: never the material, the rubric criteria or the transfer answer."""
+    return {
+        "id": topic["id"], "title": topic["title"], "course": topic.get("course", ""),
+        "concepts": [{"id": c["id"], "label": c["label"], "short": c["short"], "pages": c.get("pages", [])}
+                     for c in topic["concepts"]],
+        "misconception_concept": topic["misconception"]["concept"],
+        "belief": topic["misconception"]["belief"],  # Bobo states it in his opening line
+    }
+
 log = logging.getLogger("ajarin-aku")
 
 
@@ -58,7 +74,8 @@ def apply_evaluation(topic: dict, state: SessionState, result: EvaluationResult)
                 state.beliefs[cid] = v.evidence_quote
             if cid == mis_id:
                 state.misconception_reinforced = True
-        if v.evidence_quote and v.verdict != "not_addressed":
+        weaker = before == "understood" and v.verdict == "partial"  # keep the quote that earned "understood"
+        if v.evidence_quote and v.verdict != "not_addressed" and not weaker:
             state.evidence.setdefault(cid, []).append(v.evidence_quote)
 
     if result.misconception == "corrected" and state.status[mis_id] == "misconception":
@@ -88,6 +105,15 @@ async def start(store: Store, topic_id: str, confidence: int) -> SessionState:
     return state
 
 
+async def start_topic(store: Store, topic: dict, confidence: int, *, owner: str, project_id: str, chapter_id: str,
+                      map_version: int) -> SessionState:
+    state = new_state(topic, confidence)
+    state.topic, state.owner, state.project_id = topic, owner, project_id
+    state.chapter_id, state.map_version = chapter_id, map_version
+    await store.create(state)
+    return state
+
+
 async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
     state = await store.get(session_id)
     if state is None:
@@ -97,7 +123,7 @@ async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
     if state.turns >= settings.max_turns:
         raise SessionError(f"Batas {settings.max_turns} giliran tercapai. Lanjutkan ke uji mandiri.")
 
-    topic = get_topic(state.topic_id)
+    topic = topic_of(state)
     expected = state.version
     before = dict(state.status)
 
@@ -167,11 +193,15 @@ async def answer_transfer(store: Store, session_id: str, answer: int) -> dict:
         raise SessionError("Ajari Bobo minimal satu kali sebelum uji mandiri.")
     if state.transfer_answer is not None:
         raise SessionError("Uji mandiri sudah dijawab.")
-    topic = get_topic(state.topic_id)
+    topic = topic_of(state)
     transfer = topic["transfer"]
     expected = state.version
     state.transfer_answer = answer
     state.transfer_correct = answer == transfer["answer"]
     state.phase = "done"
     await store.save(state, expected)
-    return {"correct": state.transfer_correct, "answer": transfer["answer"], "trace": transfer["trace"]}
+    out = {"correct": state.transfer_correct, "answer": transfer["answer"]}
+    for key in ("trace", "explanation"):
+        if key in transfer:
+            out[key] = transfer[key]
+    return out

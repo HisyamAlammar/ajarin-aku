@@ -13,6 +13,14 @@ CONCEPT_WEIGHT = 70  # points for explaining all concepts
 TRANSFER_WEIGHT = 30  # points for the unaided question
 
 
+def _reread(concept: dict) -> str:
+    text = concept.get("reread") or concept["label"]
+    pages = concept.get("pages") or []
+    if pages:
+        text += " (materi hal. " + ", ".join(str(p) for p in pages) + ")"
+    return text
+
+
 def build_report(topic: dict, state: SessionState) -> dict:
     points = {"understood": 1.0, "partial": 0.5}
     n = len(topic["concepts"])
@@ -48,6 +56,7 @@ def build_report(topic: dict, state: SessionState) -> dict:
             "status_label": STATUS_LABEL[st],
             "misconception_note": note,
             "evidence": evidence[-1] if evidence else None,
+            "pages": c.get("pages", []),
         })
 
     return {
@@ -56,7 +65,11 @@ def build_report(topic: dict, state: SessionState) -> dict:
         "score_pct": score,
         "calibration": {"code": verdict[0], "title": verdict[1], "detail": verdict[2]},
         "concepts": concepts,
-        "transfer": {"answered": state.transfer_answer is not None, "correct": state.transfer_correct},
-        "reread": [c["reread"] for c in topic["concepts"] if state.status[c["id"]] != "understood"],
+        "transfer": {"answered": state.transfer_answer is not None, "correct": state.transfer_correct,
+                     "explanation": topic["transfer"].get("explanation")},
+        "reread": [_reread(c) for c in topic["concepts"] if state.status[c["id"]] != "understood"],
         "turns": state.turns,
+        "confidence": state.confidence,
+        "misconception": {"concept": mis_id, "belief": topic["misconception"]["belief"],
+                          "fixed": state.misconception_fixed, "reinforced": state.misconception_reinforced},
     }

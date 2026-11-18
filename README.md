@@ -2,6 +2,8 @@
 
 Mahasiswa mengajari Bobo, murid AI yang pengetahuannya dibatasi dan membawa satu miskonsepsi. Evaluator menilai setiap penjelasan berdasarkan rubrik, lalu mahasiswa mengerjakan soal tanpa AI dan menerima rapor kalibrasi.
 
+Belajarnya diatur per proyek (satu mata kuliah) dan per bab: unggah materi bab itu, cek peta materinya, ajari Bobo, lalu lihat rapor. Progres dan riwayat tiap bab tersimpan, jadi sepuluh bab Kalkulus bisa diuji satu per satu tanpa tercecer.
+
 Tim Solo Belum Tidur · STACK 2026 by GDGoC ITB · Case 1: Smarter Campus and Learning
 
 ## Branch dan pratinjau online
@@ -40,8 +42,9 @@ Browser ──HTTPS──> Caddy di VPS (web app React + Vite, Bobo 3D dengan th
                    FastAPI
                      ├─ Orchestrator ── Bobo (model lokal di laptop, cadangan Claude) ┐ berjalan paralel
                      │                └─ Evaluator (Claude)                            ┘ dengan structured output
-                     ├─ PostgreSQL: sessions (state berversi) + turns (log tiap giliran, provider, token)
-                     └─ Redis: rate limit per IP (nanti juga antrean ekstraksi PDF)
+                     ├─ Pemeta materi (Claude): PDF/teks → konsep, kutipan, miskonsepsi, soal uji (background job)
+                     ├─ PostgreSQL: projects → chapters → map_versions, sessions (state berversi), turns (log tiap giliran)
+                     └─ Redis: rate limit per IP
 ```
 
 Aturan penting di `backend/app/orchestrator.py`:
@@ -156,6 +159,25 @@ CI membangun dan menyalakan stack yang sama di setiap push, lalu mengecek `/api/
 
 `scripts/deploy.sh` (Cloud Run + Firestore) adalah setup Google Cloud yang lama dan tidak dipakai lagi.
 
+## Alur di aplikasi
+
+| Layar | Isi |
+| --- | --- |
+| Rak proyek (`#/`) | Semua proyek, progres tiap bab dalam satu bilah, langkah berikutnya. Ada demo 5 menit tanpa unggah materi. |
+| Proyek (`#/p/:id`) | Daftar bab berurutan dengan status (belum ada materi → peta perlu dicek → siap diajarkan → perlu diulang / dikuasai), saringan, urutan bisa diubah. |
+| Bab, tab Materi | Unggah PDF atau tempel teks. Langkah pemetaan terlihat langsung (baca, petakan, cek kutipan, simpan). Teks yang terbaca bisa dibuka dan dicari. |
+| Bab, tab Peta materi | Tiap konsep dengan penjelasan, kriteria yang dicek Evaluator, kata kunci, dan kutipan bernomor halaman (ditandai cocok/tidak cocok dengan materi). Pilih miskonsepsi yang dibawa Bobo, edit, setujui. Semua versi yang disetujui tersimpan dan bisa dipakai lagi. |
+| Bab, tab Riwayat | Grafik skor per sesi, keyakinan vs hasil, versi peta yang dipakai. |
+| Kelas (`#/sesi/:id`) | Dibuka dengan briefing misi. Keyakinan keliru Bobo tampil sebagai catatan tempel ("bos") yang baru patah kalau Evaluator bilang sudah diluruskan. Tiap konsep jadi gem di catatan Bobo (kosong, setengah, penuh, atau silang), skor konsep yang tampil sama dengan skor rapor, dan putusan per konsep bisa dibuka (kata-kata yang dinilai disorot di pesanmu). Ada awal kalimat ("Misalnya…", "Bedanya…") yang tidak pernah memberi jawaban. Lalu uji solo tanpa AI dan layar hasil yang membuka satu per satu: status bab, gem, bos, skor, dan tebakan vs hasil. Suara bisa dimatikan. |
+
+Aturan transparansi:
+- Tanda "ditemukan di materi" pada kutipan selalu dihitung ulang oleh server saat peta disimpan atau disetujui, jadi tidak bisa dipalsukan dari browser.
+- Soal uji mandiri disembunyikan di peta (bisa diintip dengan peringatan), supaya ujinya tetap jujur.
+- Sesi menyimpan salinan peta versi yang berlaku saat itu. Mengedit peta tidak mengubah rapor lama.
+- Bab dihitung **dikuasai** kalau sesi terakhirnya skor ≥ 80 dan uji mandirinya benar.
+- Hadiah di kelas hanya dari perubahan putusan Evaluator, tidak pernah dari panjang atau banyaknya pesan. Tidak ada streak, nyawa, atau papan peringkat.
+- Sebelum ada login, proyek terikat ke id acak di browser (header `X-Ajarin-Client`).
+
 ## Struktur folder
 
 ```
@@ -168,7 +190,10 @@ landing/
   deploy-landing.yml   main → situs utama, dev → preview "dev", PR → preview sementara
 backend/
   app/
-    main.py            endpoint API
+    main.py            endpoint API sesi
+    api_projects.py    endpoint proyek, bab, materi, peta, versi
+    projects.py        peta → topik sesi, status belajar per bab, progres proyek
+    extract.py         baca PDF/teks, pemetaan (Claude atau mode offline), cek kutipan
     orchestrator.py    satu giliran mengajar + aturan perubahan state
     agents/bobo.py     prompt Bobo (tanpa materi)
     agents/evaluator.py  rubrik + structured output
@@ -183,8 +208,10 @@ backend/
   tests/               tes API
   Dockerfile           image API
 frontend/
-  src/App.jsx          lima langkah: topik, keyakinan, mengajar, uji mandiri, rapor
-  src/bobo/scene.js    Bobo 3D (three.js)
+  src/App.jsx          kerangka: menubar, status AI, router hash
+  src/screens/         Shelf (rak proyek), Project, Chapter (+ MapTab), Session (kelas, uji mandiri, rapor)
+  src/components/      Bobo.jsx, StartSession.jsx, ui.jsx (tombol, chip, modal, toast)
+  src/bobo/engine.js   Bobo 3D (three.js), kode model dan ekspresi yang sama dengan landing page
 docker-compose.yml     stack VPS: Caddy, API, PostgreSQL, Redis
 deploy/                Caddyfile, image web, panduan VPS
 scripts/dev.sh         jalankan API + web di Codespace
@@ -195,7 +222,7 @@ scripts/deploy-landing.sh  deploy landing/ ke Firebase Hosting
 docs/AI_USAGE.md       catatan penggunaan AI (wajib menurut handbook)
 ```
 
-Catatan untuk `landing/`: tiap halaman berdiri sendiri (HTML, CSS, dan JavaScript dalam satu file; three.js dimuat dari CDN). Model Bobo di `segera.html` adalah salinan dari `index.html`, jadi kalau bentuk Bobo diubah, ubah keduanya.
+Catatan untuk `landing/`: tiap halaman berdiri sendiri (HTML, CSS, dan JavaScript dalam satu file; three.js dimuat dari CDN). Model Bobo di `segera.html` dan `frontend/src/bobo/engine.js` adalah salinan dari `index.html`, jadi kalau bentuk atau ekspresi Bobo diubah, ubah ketiganya.
 
 ## Menambah topik
 Salin `backend/app/topics/binary_search.json`, ubah `id`, konsep, kriteria, miskonsepsi, materi, dan soal transfer. Materi harus buatan tim atau berlisensi terbuka, dan sumbernya ditulis di `material_source`.

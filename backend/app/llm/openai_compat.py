@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import httpx
 
-from .base import (LLMError, Message, SystemPart, T, joined_system, normalize_turns, parse_json, schema_hint,
-                   strict_schema, strip_think)
+from .base import (LLMError, Message, SystemPart, T, joined_system, normalize_turns, parse_json, refuse_pdf,
+                   schema_hint, strict_schema, strip_think)
 from .usage import record
 
 
@@ -27,6 +27,7 @@ class OpenAICompatProvider:
         self._transport = transport
 
     def _messages(self, system: list[SystemPart], messages: list[Message], extra_system: str = "") -> list[dict]:
+        refuse_pdf(self.label, messages)
         sys_text = joined_system(system) + (f"\n\n{extra_system}" if extra_system else "")
         return [{"role": "system", "content": sys_text}] + [
             {"role": m.role, "content": m.text} for m in normalize_turns(messages)

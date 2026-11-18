@@ -8,11 +8,13 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import llm, orchestrator, ratelimit
+from .api_projects import router as projects_router
 from .config import settings
+from .deps import store
 from .models import CreateSessionIn, TransferIn, TurnIn, TurnOut, public
 from .report import build_report
-from .store import Conflict, make_store
-from .topics import all_topics, get_topic
+from .store import Conflict
+from .topics import all_topics
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("ajarin")
@@ -37,10 +39,10 @@ app = FastAPI(title="Ajarin Aku API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", "X-Ajarin-Client"],
 )
-store = make_store(settings)
+app.include_router(projects_router)
 
 
 def _not_found(session_id: str) -> HTTPException:
@@ -108,13 +110,34 @@ async def transfer(session_id: str, body: TransferIn):
         raise HTTPException(409, "Sesi sedang diperbarui dari tempat lain. Coba lagi.")
 
 
+@app.get("/api/sessions/{session_id}")
+async def get_session(session_id: str):
+    """Everything the teaching page needs to resume after a reload."""
+    state = await store.get(session_id)
+    if state is None:
+        raise _not_found(session_id)
+    return {
+        "state": public(state),
+        "topic": orchestrator.public_topic(orchestrator.topic_of(state)),
+        "history": [{"role": m.role, "text": m.text} for m in state.history],
+        "project_id": state.project_id,
+        "map_version": state.map_version,
+        "max_turns": settings.max_turns,
+        "confidence": state.confidence,
+    }
+
+
 @app.get("/api/sessions/{session_id}/transfer-question")
 async def transfer_question(session_id: str):
     state = await store.get(session_id)
     if state is None:
         raise _not_found(session_id)
-    t = get_topic(state.topic_id)["transfer"]
-    return {"question": t["question"], "array": t["array"], "target": t["target"], "options": t["options"]}
+    t = orchestrator.topic_of(state)["transfer"]
+    out = {"kind": t.get("kind", "trace"), "question": t["question"], "options": t["options"]}
+    for key in ("array", "target"):
+        if key in t:
+            out[key] = t[key]
+    return out
 
 
 @app.get("/api/sessions/{session_id}/report")
@@ -122,4 +145,6 @@ async def report(session_id: str):
     state = await store.get(session_id)
     if state is None:
         raise _not_found(session_id)
-    return build_report(get_topic(state.topic_id), state)
+    rep = build_report(orchestrator.topic_of(state), state)
+    rep.update({"chapter_id": state.chapter_id, "project_id": state.project_id, "map_version": state.map_version})
+    return rep
