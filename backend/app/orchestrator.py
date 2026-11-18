@@ -12,7 +12,7 @@ from datetime import timedelta
 from . import llm
 from .agents import bobo, evaluator, offline
 from .config import settings
-from .models import EvaluationResult, Message, SessionState, TurnOut, now, public
+from .models import Basis, EvaluationResult, Message, SessionState, TurnOut, VerdictOut, now, public
 from .store import Store
 from .topics import get_topic
 
@@ -24,6 +24,22 @@ def topic_of(state: SessionState) -> dict:
 
 def max_turns(topic: dict) -> int:
     return topic.get("max_turns") or settings.max_turns
+
+
+def with_basis(topic: dict, v) -> VerdictOut:
+    """A verdict plus what it was checked against: the material pages, and the quote once the concept is correct
+    (a verified quote first). Built-in topics have no pages; their quote is the rubric criterion."""
+    c = next((c for c in topic["concepts"] if c["id"] == v.concept_id), None)
+    if c is None:
+        return VerdictOut(**v.model_dump())
+    sources = sorted(c.get("sources") or [], key=lambda s: not s.get("verified"))
+    quote, verified = "", False
+    if v.verdict == "correct":
+        if sources:
+            quote, verified = sources[0]["quote"], bool(sources[0].get("verified"))
+        elif not c.get("pages"):
+            quote = c.get("criterion", "")
+    return VerdictOut(**v.model_dump(), basis=Basis(pages=c.get("pages", []), quote=quote, verified=verified))
 
 
 def public_topic(topic: dict) -> dict:
@@ -244,7 +260,7 @@ async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
     return TurnOut(
         bobo=reply_text,
         mood=mood_for(before, state, result),
-        verdicts=[v for v in result.verdicts if v.verdict != "not_addressed"],
+        verdicts=[with_basis(topic, v) for v in result.verdicts if v.verdict != "not_addressed"],
         state=public(state),
         offline=eval_provider is None,
     )

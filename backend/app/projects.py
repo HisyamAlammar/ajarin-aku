@@ -72,6 +72,7 @@ def topic_from_map(chapter: Chapter, project: Project, version: MapVersion, mate
         {
             "id": c.id, "label": c.label, "short": c.short, "criterion": c.criterion, "keywords": c.keywords,
             "explanation": c.explanation, "pages": sorted({s.page for s in c.sources if s.page}),
+            "sources": [{"page": s.page, "quote": s.quote, "verified": s.verified} for s in c.sources[:3]],
             "reread": c.explanation or c.label,
         }
         for c in mp.concepts

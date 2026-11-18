@@ -357,8 +357,13 @@ function MappingLive({ v }) {
   );
 }
 
-export function MaterialText({ chapterId, onClose }) {
+export function MaterialText({ chapterId, onClose, page }) {
   const m = useLoad(() => api.material(chapterId), [chapterId]);
+  // opened from a verdict: jump to the page the grading was based on
+  useEffect(() => {
+    if (!page || m.loading) return;
+    requestAnimationFrame(() => document.getElementById(`hal-${page}`)?.scrollIntoView({ block: "start" }));
+  }, [page, m.loading]);
   const [q, setQ] = useState("");
   const pages = (m.data?.text || "").split(/\[hal\. (\d+)\]\n/);
   // split keeps the captured page numbers: ["", "1", "text", "2", "text"...]
@@ -373,7 +378,7 @@ export function MaterialText({ chapterId, onClose }) {
       {m.loading && <Spinner />}
       <div className="pages">
         {shown.map(([p, t]) => (
-          <article key={p || "t"} className="pg">
+          <article key={p || "t"} id={p ? `hal-${p}` : undefined} className={`pg ${page && String(page) === p ? "pg-here" : ""}`}>
             {p && <span className="pg-n mono">hal. {p}</span>}
             <p>{q.trim() ? highlight(t, q.trim()) : t}</p>
           </article>

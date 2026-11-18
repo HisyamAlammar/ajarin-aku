@@ -235,10 +235,23 @@ class PublicState(BaseModel):
     review_ok: bool | None = None
 
 
+class Basis(BaseModel):
+    """What a verdict was checked against, so the student can see the grading is tied to their own material.
+    The quote is shown only once the concept is correct: before that, the page is enough to look it up, and
+    the student still has to explain in their own words."""
+    pages: list[int] = []
+    quote: str = ""
+    verified: bool = False  # the quote was found word for word in the uploaded material
+
+
+class VerdictOut(ConceptVerdict):
+    basis: Basis | None = None
+
+
 class TurnOut(BaseModel):
     bobo: str
     mood: str
-    verdicts: list[ConceptVerdict]
+    verdicts: list[VerdictOut]
     state: PublicState
     offline: bool
 
