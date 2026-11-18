@@ -1,0 +1,10 @@
+# Development: run only PostgreSQL and Redis in Docker and the API with --reload on the host.
+#   bash scripts/dev-services.sh
+# Ports are bound to 127.0.0.1, so they are never reachable from outside the machine.
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"

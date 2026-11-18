@@ -116,12 +116,13 @@ async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
 
     with llm.collect_usage() as usage:
         reply_text, result = await asyncio.gather(reply(), judge(), return_exceptions=True)
-    if isinstance(result, BaseException):
+    failed = {"evaluator": isinstance(result, BaseException), "bobo": isinstance(reply_text, BaseException)}
+    if failed["evaluator"]:
         log.warning("evaluator failed: %r", result)
         result = evaluator.clean(topic, EvaluationResult(verdicts=[], misconception="not_addressed"), text)
-    if isinstance(reply_text, BaseException) or not reply_text:
-        if isinstance(reply_text, BaseException):
-            log.warning("bobo failed: %r", reply_text)
+    if failed["bobo"]:
+        log.warning("bobo failed: %r", reply_text)
+    if failed["bobo"] or not reply_text:
         reply_text = None
 
     apply_evaluation(topic, state, result)
@@ -144,6 +145,7 @@ async def run_turn(store: Store, session_id: str, text: str) -> TurnOut:
             "offline": eval_provider is None,
             "providers": {"evaluator": getattr(eval_provider, "label", "offline"),
                           "bobo": getattr(bobo_provider, "label", "offline")},
+            "failed": failed,
             "usage": usage,
             "at": now().isoformat(),
         },

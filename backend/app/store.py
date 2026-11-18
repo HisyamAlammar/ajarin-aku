@@ -1,7 +1,8 @@
 """Session storage.
 
-FirestoreStore keeps everything in Cloud Firestore (nothing on your laptop).
+PostgresStore is the real one (on the VPS, through DATABASE_URL).
 MemoryStore is only for quick tests; data is lost when the server restarts.
+FirestoreStore is kept for the old Google Cloud setup.
 
 Every save carries the version the caller read. If someone else saved in between,
 the save is refused (Conflict), so two requests can never overwrite Bobo's state silently.
@@ -9,6 +10,7 @@ the save is refused (Conflict), so two requests can never overwrite Bobo's state
 from __future__ import annotations
 
 import asyncio
+import json
 from typing import Protocol
 
 from .config import Settings
@@ -24,6 +26,8 @@ class Store(Protocol):
     async def get(self, session_id: str) -> SessionState | None: ...
     async def save(self, state: SessionState, expected_version: int) -> SessionState: ...
     async def add_turn(self, session_id: str, number: int, record: dict) -> None: ...
+    async def ping(self) -> bool: ...
+    async def close(self) -> None: ...
 
 
 class MemoryStore:
@@ -53,6 +57,73 @@ class MemoryStore:
 
     async def add_turn(self, session_id: str, number: int, record: dict) -> None:
         self._turns.setdefault(session_id, []).append({"number": number, **record})
+
+    async def ping(self) -> bool:
+        return True
+
+    async def close(self) -> None:
+        return None
+
+
+class PostgresStore:
+    """sessions holds the versioned state as JSON; turns keeps an audit log of each turn (see db/migrations)."""
+
+    def __init__(self, url: str) -> None:
+        self._url = url
+        self._pool = None
+        self._lock = asyncio.Lock()
+
+    async def pool(self):
+        if self._pool is None:
+            async with self._lock:
+                if self._pool is None:
+                    from .db import create_pool
+
+                    self._pool = await create_pool(self._url)
+        return self._pool
+
+    async def create(self, state: SessionState) -> None:
+        pool = await self.pool()
+        await pool.execute(
+            "INSERT INTO sessions (id, topic_id, state, version, created_at, updated_at) VALUES ($1, $2, $3::jsonb, $4, $5, $5)",
+            state.id, state.topic_id, state.model_dump_json(), state.version, state.created_at,
+        )
+
+    async def get(self, session_id: str) -> SessionState | None:
+        pool = await self.pool()
+        raw = await pool.fetchval("SELECT state FROM sessions WHERE id = $1", session_id)
+        return SessionState.model_validate_json(raw) if raw else None
+
+    async def save(self, state: SessionState, expected_version: int) -> SessionState:
+        pool = await self.pool()
+        saved = state.model_copy(update={"version": expected_version + 1, "updated_at": now()})
+        row = await pool.fetchval(
+            "UPDATE sessions SET state = $1::jsonb, version = $2, updated_at = $3 WHERE id = $4 AND version = $5 RETURNING version",
+            saved.model_dump_json(), saved.version, saved.updated_at, state.id, expected_version,
+        )
+        if row is None:
+            raise Conflict(state.id)
+        state.version, state.updated_at = saved.version, saved.updated_at
+        return state
+
+    async def add_turn(self, session_id: str, number: int, record: dict) -> None:
+        pool = await self.pool()
+        await pool.execute(
+            "INSERT INTO turns (session_id, number, record) VALUES ($1, $2, $3::jsonb) ON CONFLICT DO NOTHING",
+            session_id, number, json.dumps(record, ensure_ascii=False, default=str),
+        )
+
+    async def ping(self) -> bool:
+        try:
+            pool = await self.pool()
+            return await pool.fetchval("SELECT 1") == 1
+        except Exception:
+            return False
+
+    async def close(self) -> None:
+        if self._pool is not None:
+            await self._pool.close()
+            self._pool = None
 
 
 class FirestoreStore:
@@ -94,8 +165,16 @@ class FirestoreStore:
             {"number": number, **record}
         )
 
+    async def ping(self) -> bool:
+        return True
+
+    async def close(self) -> None:
+        return None
+
 
 def make_store(settings: Settings) -> Store:
+    if settings.store == "postgres":
+        return PostgresStore(settings.database_url)
     if settings.store == "firestore":
         return FirestoreStore(settings.gcp_project, settings.firestore_database)
     return MemoryStore()

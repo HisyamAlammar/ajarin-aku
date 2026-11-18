@@ -14,7 +14,8 @@ def _list(value: str) -> list[str]:
 
 
 def _env(name: str, default: str = "") -> str:
-    return os.getenv(name, default).strip()
+    """An empty value (KEY= in .env) counts as unset, so the default applies."""
+    return os.getenv(name, "").strip() or default
 
 
 @dataclass(frozen=True)
@@ -69,15 +70,22 @@ class Settings:
     agents: dict[str, AgentConfig] = field(default_factory=_agents_from_env)
 
     # ---- Storage ----
-    # "memory" (lost on restart, for quick tests) or "firestore" (legacy cloud option).
-    store: str = field(default_factory=lambda: _env("STORE", "memory"))
+    # PostgreSQL on the VPS: postgresql://user:password@host:5432/dbname
+    database_url: str = field(default_factory=lambda: _env("DATABASE_URL"))
+    # "postgres" when DATABASE_URL is set, otherwise "memory" (lost on restart). "firestore" = old Google Cloud setup.
+    store: str = field(default_factory=lambda: _env("STORE") or ("postgres" if _env("DATABASE_URL") else "memory"))
     gcp_project: str = field(default_factory=lambda: _env("GOOGLE_CLOUD_PROJECT"))
     firestore_database: str = field(default_factory=lambda: _env("FIRESTORE_DATABASE", "(default)"))
 
+    # ---- Redis: rate limits now, job queue for PDF extraction later. Empty = no rate limit. ----
+    redis_url: str = field(default_factory=lambda: _env("REDIS_URL"))
+    rate_turns_per_minute: int = field(default_factory=lambda: int(_env("RATE_TURNS_PER_MINUTE", "20") or 0))
+    rate_sessions_per_hour: int = field(default_factory=lambda: int(_env("RATE_SESSIONS_PER_HOUR", "30") or 0))
+
     allowed_origins: list[str] = field(
-        default_factory=lambda: _list(os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"))
+        default_factory=lambda: _list(_env("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"))
     )
-    max_turns: int = field(default_factory=lambda: int(os.getenv("MAX_TURNS", "20")))
+    max_turns: int = field(default_factory=lambda: int(_env("MAX_TURNS", "20")))
 
     @property
     def production(self) -> bool:
@@ -85,6 +93,17 @@ class Settings:
 
     def agent(self, name: str) -> AgentConfig:
         return self.agents.get(name, AgentConfig())
+
+    def production_problems(self) -> list[str]:
+        """What is missing for APP_ENV=production. Checked at startup; the app refuses to start if anything is listed."""
+        problems = []
+        if self.store != "postgres" or not self.database_url:
+            problems.append("DATABASE_URL is empty (production keeps data in PostgreSQL)")
+        if not self.redis_url:
+            problems.append("REDIS_URL is empty (needed for rate limits)")
+        if not (self.anthropic_api_key or self.gemini_api_key or (self.openai_api_key and self.openai_model)):
+            problems.append("no AI key is set (ANTHROPIC_API_KEY, GEMINI_API_KEY or OPENAI_API_KEY + OPENAI_MODEL)")
+        return problems
 
 
 settings = Settings()
