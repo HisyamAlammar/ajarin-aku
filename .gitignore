@@ -26,3 +26,8 @@ Thumbs.db
 backups/
 .env.bak-*
 .env.new.*
+
+# filled env files (never commit)
+.env.vps
+frontend/.env
+frontend/.env.local
