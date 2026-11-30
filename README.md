@@ -10,7 +10,7 @@ Slides and chatbots can make students *feel* ready for an exam. Ajarin Aku flips
 - **Built:** web app (React 19 + FastAPI), deployed on one VPS with Docker Compose
 - **Language:** the app interface and the student's explanations are in Indonesian; this README and the submission are in English
 
-> **About this commit.** `main` now holds a snapshot of the code deployed on 30 November 2026 (team commit `9adc509`, built on a local branch that had not been pushed yet). The full commit history will be pushed after the semifinal deadline.
+> **About this commit.** `main` now holds a snapshot of the code deployed on 30 November 2026 (team commit `9adc509`, built on a local branch that had not been pushed yet). Earlier history (13–18 November) is on the `dev` and `feat/*` branches; the local 29–30 November history will be pushed after the semifinal deadline.
 
 ## How it works
 
@@ -66,7 +66,7 @@ Tests: `cd backend && python -m pytest -q` · `python -m evals.run_evals` · `cd
 
 As required by the STACK 2026 handbook, material AI assistance is disclosed here and in [`docs/AI_USAGE.md`](docs/AI_USAGE.md):
 
-- **Claude (Anthropic)** helped write much of the code (repository commits co-authored with Claude), the evaluation cases, patches and automated QA, the proposal drafting and research notes, and the semifinal video (script, automated screen capture of the app, Bobo animation from the app's own 3D model, editing and subtitles). The team leader reviewed, tested and deployed the changes; the narration voice is the team's own.
+- **Claude (Anthropic)** wrote most of the code (repository commits co-authored with Claude), the evaluation cases, patches and automated QA, the proposal drafting and research notes, and the semifinal video (script, automated screen capture of the app, Bobo animation from the app's own 3D model, editing and subtitles). The team leader reviewed and tested the 13–18 November work and directed and deployed the 29–30 November changes, which have no documented human review yet. The narration voice is the team's own.
 - **In the product:** Claude models (via Command Code) power Bobo, the evaluator and the material extractor. Student explanations are sent to the model provider only while AI mode is on.
 
 Third-party resources: React, FastAPI, three.js and other open-source packages listed in `frontend/package.json` and `backend/requirements.txt`; fonts Bricolage Grotesque, Plus Jakarta Sans and JetBrains Mono (SIL Open Font License). Problem evidence cited in the proposal: Bastani et al., *PNAS* 2025.
