@@ -67,6 +67,9 @@ Tests: `cd backend && python -m pytest -q` · `python -m evals.run_evals` · `cd
 As required by the STACK 2026 handbook, material AI assistance is disclosed here and in [`docs/AI_USAGE.md`](docs/AI_USAGE.md):
 
 - **Claude (Anthropic)** wrote most of the code (repository commits co-authored with Claude), the evaluation cases, patches and automated QA, the proposal drafting and research notes, and the semifinal video (script, automated screen capture of the app, Bobo animation from the app's own 3D model, editing and subtitles). The team leader reviewed and tested the 13–18 November work and directed and deployed the 29–30 November changes, which have no documented human review yet. The narration voice is the team's own.
+- **Claude Code agent on the team's server (30 November):** deployment, backups, model-gateway migration and live evaluation runs.
+- **OpenAI Codex with review agents (30 November):** reviewed code, plans and the handbook; ran two test modules and the offline evaluation; edited a video preview with generated graphics and a synthetic Microsoft Zira voice; recorded the offline-mode app screens used in the proposal.
+- **Antigravity agent (Gemini), used by Devian:** condensed, checked and built an earlier proposal draft, including diagrams and video material.
 - **In the product:** Claude models (via Command Code) power Bobo, the evaluator and the material extractor. Student explanations are sent to the model provider only while AI mode is on.
 
 Third-party resources: React, FastAPI, three.js and other open-source packages listed in `frontend/package.json` and `backend/requirements.txt`; fonts Bricolage Grotesque, Plus Jakarta Sans and JetBrains Mono (SIL Open Font License). Problem evidence cited in the proposal: Bastani et al., *PNAS* 2025.
