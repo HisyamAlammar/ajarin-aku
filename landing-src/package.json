@@ -1,0 +1,16 @@
+{
+  "name": "ajarin-aku-landing",
+  "private": true,
+  "description": "Builds the static landing pages in ../landing (served by Vercel).",
+  "scripts": {
+    "build": "python3 build.py"
+  },
+  "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.2.0",
+    "@fontsource-variable/caveat": "^5.2.0",
+    "@fontsource-variable/jetbrains-mono": "^5.2.0",
+    "@fontsource-variable/plus-jakarta-sans": "^5.2.0",
+    "esbuild": "^0.24.0",
+    "three": "0.187.0"
+  }
+}

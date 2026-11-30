@@ -1,0 +1,18 @@
+# Mode "di belakang Nginx": VPS sudah punya Nginx yang memegang port 80/443 (dan HTTPS). Nginx meneruskan domain ini
+# ke Caddy di dalam Docker lewat 127.0.0.1:8081, jadi Caddy hanya berbicara HTTP biasa dan tidak mengurus sertifikat.
+# Panduan: deploy/NGINX.md.
+{
+	auto_https off
+	servers {
+		# Satu-satunya yang bisa menjangkau Caddy adalah Nginx di mesin yang sama (port hanya dibuka di 127.0.0.1),
+		# yang terlihat dari sini sebagai alamat privat Docker. Nginx menimpa X-Forwarded-For dengan alamat pengunjung asli
+		# ($remote_addr), jadi header itu bisa dipercaya dan tidak bisa dipalsukan pengunjung.
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+:80 {
+	import /etc/caddy/app.caddy
+}

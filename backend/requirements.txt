@@ -1,4 +1,10 @@
 fastapi~=0.162
+httpx~=0.28
+asyncpg>=0.30,<1
+redis>=5.2,<7
+pypdf>=5,<7
+boto3~=1.44
+python-multipart>=0.0.20
 uvicorn[standard]~=0.54
 pydantic~=2.14
 google-genai~=3.2

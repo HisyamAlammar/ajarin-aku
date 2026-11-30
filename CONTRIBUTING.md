@@ -26,7 +26,7 @@ Rilis: kalau isi `dev` sudah siap dipakai user, buka pull request `dev` → `mai
 
 ## Fitur yang belum jadi
 
-Jangan tampilkan fitur yang belum berfungsi seolah-olah sudah jadi. Arahkan tombolnya ke `segera.html#nama-fitur` dan pastikan statusnya benar di papan proyek (`landing/segera.html`, daftar `#board`):
+Jangan tampilkan fitur yang belum berfungsi seolah-olah sudah jadi. Arahkan tombolnya ke `segera.html#nama-fitur` dan pastikan statusnya benar di papan proyek (sumbernya `landing-src/pages/segera.src.html`, daftar `#board`; jalankan `python3 build.py` di `landing-src/` sesudahnya):
 
 - `st-ok` = bisa dicoba
 - `st-wip` = sedang dikerjakan

@@ -6,9 +6,11 @@ venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+dump.rdb
 
 # secrets
 .env
+.env.tunnel
 *.key.json
 gcp-key.json
 service-account*.json
@@ -19,3 +21,13 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .firebase/
+
+# database dumps on the VPS
+backups/
+.env.bak-*
+.env.new.*
+
+# filled env files (never commit)
+.env.vps
+frontend/.env
+frontend/.env.local

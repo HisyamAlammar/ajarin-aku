@@ -1,0 +1,6 @@
+# Direct mode: visitors reach this VPS on ports 80/443 and Caddy gets the HTTPS certificate itself.
+# DOMAIN comes from .env (for example app.ajarinaku.id) and must point at the VPS. DOMAIN=localhost uses a local certificate.
+# Behind Cloudflare, use Caddyfile.tunnel instead (see deploy/CLOUDFLARE.md).
+{$DOMAIN:localhost} {
+	import /etc/caddy/app.caddy
+}

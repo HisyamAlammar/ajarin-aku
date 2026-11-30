@@ -1,0 +1,17 @@
+# Cloudflare mode: the VPS publishes no ports. cloudflared (docker-compose.cloudflare.yml) keeps an outbound
+# tunnel to Cloudflare and hands requests to this Caddy over the private Docker network.
+# Cloudflare terminates HTTPS for visitors, so Caddy only speaks plain HTTP inside the network.
+{
+	auto_https off
+	servers {
+		# Only containers on the Docker network can reach Caddy in this mode (nothing is published),
+		# so a connection from a private address is cloudflared, and CF-Connecting-IP is the visitor.
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+:80 {
+	import /etc/caddy/app.caddy
+}

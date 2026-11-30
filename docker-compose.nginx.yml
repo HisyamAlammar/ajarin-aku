@@ -1,0 +1,10 @@
+# Ajarin Aku di VPS yang SUDAH memakai Nginx untuk port 80/443.
+# Tidak ada port publik: Caddy hanya terbuka di 127.0.0.1:8081, dan Nginx (host) meneruskan domain ke sana.
+# Aktifkan dengan menambahkan baris ini ke .env, lalu `docker compose up -d --build` seperti biasa:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.nginx.yml
+# Butuh Docker Compose 2.24 atau lebih baru (untuk !override). Panduan: deploy/NGINX.md.
+services:
+  web:
+    ports: !override
+      - "127.0.0.1:8081:80"
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.nginx", "--adapter", "caddyfile"]

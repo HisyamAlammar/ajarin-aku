@@ -6,8 +6,7 @@ from __future__ import annotations
 
 import json
 
-from .. import llm
-from ..config import settings
+from ..llm import LLMError, Message, Provider, SystemPart
 from ..models import ConceptVerdict, EvaluationResult, SessionState
 
 SYSTEM = """You are the evaluator in a learning-by-teaching app. A university student is explaining a topic to an AI peer.
@@ -24,12 +23,16 @@ Rules:
 - evidence_quote must be copied word for word from the student's latest message (max 25 words), or "" when not_addressed.
 - note is one short sentence in Indonesian.
 - For the planted misconception, report "corrected" only if the student clearly explains the correct idea, "reinforced" if the student agrees with or repeats the wrong belief, otherwise "not_addressed".
+- A message that is only a string of keywords or fragments, with no sentence that says how or why (for example
+  "pivot kiri kanan rekursi gabung" for quicksort), explains nothing yet: every verdict is "not_addressed" and the
+  misconception is "not_addressed". Never credit a concept just because its keyword appears.
+- A short sentence still counts when it states the idea, e.g. "datanya harus diurutkan dulu" can be "correct".
 - Be strict but fair. Informal Indonesian wording is fine if the meaning is correct."""
 
 
-def build_prompt(topic: dict, state: SessionState, student_text: str) -> str:
+def topic_context(topic: dict) -> str:
+    """Everything about the topic. It is identical on every turn of a session, so it is sent as a cached block."""
     rubric = [{"concept_id": c["id"], "label": c["label"], "criterion": c["criterion"]} for c in topic["concepts"]]
-    recent = [f"{m.role.upper()}: {m.text}" for m in state.history[-6:]]
     return "\n".join(
         [
             f"TOPIC: {topic['title']}",
@@ -41,7 +44,18 @@ def build_prompt(topic: dict, state: SessionState, student_text: str) -> str:
             json.dumps(rubric, ensure_ascii=False, indent=1),
             "",
             f"PLANTED MISCONCEPTION (held by the AI peer, concept '{topic['misconception']['concept']}'): {topic['misconception']['belief']}",
-            "",
+        ]
+    )
+
+
+def build_system(topic: dict) -> list[SystemPart]:
+    return [SystemPart(SYSTEM), SystemPart(topic_context(topic), cache=True)]
+
+
+def build_prompt(state: SessionState, student_text: str) -> str:
+    recent = [f"{m.role.upper()}: {m.text}" for m in state.history[-6:]]
+    return "\n".join(
+        [
             "EARLIER CONVERSATION:",
             *(recent or ["(none)"]),
             "",
@@ -67,8 +81,13 @@ def clean(topic: dict, result: EvaluationResult, student_text: str) -> Evaluatio
     return EvaluationResult(verdicts=verdicts, misconception=result.misconception)
 
 
-async def evaluate(topic: dict, state: SessionState, student_text: str) -> EvaluationResult:
-    result = await llm.generate_json(
-        settings.model_evaluator, SYSTEM, build_prompt(topic, state, student_text), EvaluationResult
+async def evaluate(provider: Provider, topic: dict, state: SessionState, student_text: str) -> EvaluationResult:
+    result = await provider.json(
+        build_system(topic), [Message("user", build_prompt(state, student_text))], EvaluationResult
     )
+    ids = {c["id"] for c in topic["concepts"]}
+    if result.verdicts and not any(v.concept_id in ids for v in result.verdicts):
+        # e.g. verdicts keyed by concept label or index: clean() would quietly grade every concept "not_addressed"
+        # and the turn would count. Failing lets the orchestrator refuse the turn without counting it.
+        raise LLMError(f"evaluator used no rubric concept id: {[v.concept_id[:40] for v in result.verdicts[:5]]}")
     return clean(topic, result, student_text)

@@ -1,21 +1,23 @@
 """API tests in offline mode with the in-memory store (no API key, no cloud needed).
 
-Run: cd backend && GEMINI_API_KEY= STORE=memory pytest -q
+Run: cd backend && python -m pytest -q
 """
 import os
 
-os.environ["GEMINI_API_KEY"] = ""
+for name in ("ANTHROPIC_API_KEY", "LOCAL_BASE_URL", "OPENAI_API_KEY", "GEMINI_API_KEY",
+             "BOBO_PROVIDER", "EVALUATOR_PROVIDER", "EXTRACTOR_PROVIDER"):
+    os.environ[name] = ""
 os.environ["STORE"] = "memory"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import llm, orchestrator  # noqa: E402
-from app.config import Settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import ConceptVerdict, EvaluationResult  # noqa: E402
 
-client = TestClient(app)
+ME = {"X-Ajarin-Client": "test-owner-aaaaaaaa"}
+client = TestClient(app, headers=ME)
 
 
 def start(confidence=6):
@@ -31,7 +33,9 @@ def say(sid, text):
 
 
 def test_health_and_topics():
-    assert client.get("/api/health").json()["offline"] is True
+    health = client.get("/api/health").json()
+    assert health["offline"] is True
+    assert health["agents"]["bobo"] == {"provider": "offline"}
     topics = client.get("/api/topics").json()
     assert topics[0]["id"] == "binary-search" and len(topics[0]["concepts"]) == 5
 
@@ -92,18 +96,23 @@ def test_validation_and_not_found():
     assert client.post(f"/api/sessions/{sid}/transfer", json={"answer": 3}).status_code == 409  # no teaching yet
 
 
-@pytest.mark.anyio
-async def test_online_path_runs_agents_in_parallel_and_cleans_output(monkeypatch):
-    """Simulates Gemini responses to check the online orchestration without network access."""
-    monkeypatch.setattr(orchestrator, "settings", Settings(gemini_api_key="fake", store="memory"))
-    monkeypatch.setattr("app.agents.bobo.settings", Settings(gemini_api_key="fake", store="memory"))
+class FakeBobo:
+    label = "fake:bobo"
 
-    async def fake_text(model, system, contents, temperature=0.7):
-        assert "Kamu Bobo" in system and "REFERENCE MATERIAL" not in system  # Bobo never sees the material
+    async def text(self, system, messages, *, temperature):
+        joined = "\n".join(p.text for p in system)
+        assert "Kamu Bobo" in joined and "REFERENCE MATERIAL" not in joined  # Bobo never sees the material
+        assert messages[-1].role == "user" and messages[-1].text == "Kita mulai dari tengah array."
         return "Oke, jadi mulai dari tengah. Terus gimana kalau angkanya nggak ada?"
 
-    async def fake_json(model, system, prompt, schema, temperature=0.0):
-        assert "REFERENCE MATERIAL" in prompt
+
+class FakeEvaluator:
+    label = "fake:evaluator"
+
+    async def json(self, system, messages, schema):
+        cached = [p for p in system if p.cache]
+        assert len(cached) == 1 and "REFERENCE MATERIAL" in cached[0].text  # material sits in the cached block
+        assert "STUDENT'S LATEST MESSAGE" in messages[-1].text
         return EvaluationResult(
             verdicts=[
                 ConceptVerdict(concept_id="mid", verdict="correct", evidence_quote="mulai dari tengah", note="ok"),
@@ -113,12 +122,19 @@ async def test_online_path_runs_agents_in_parallel_and_cleans_output(monkeypatch
             misconception="not_addressed",
         )
 
-    monkeypatch.setattr(llm, "generate_text", fake_text)
-    monkeypatch.setattr(llm, "generate_json", fake_json)
-    from app.main import store
 
-    state = await orchestrator.start(store, "binary-search", 4)
-    out = await orchestrator.run_turn(store, state.id, "Kita mulai dari tengah array.")
+@pytest.mark.anyio
+async def test_online_path_runs_agents_in_parallel_and_cleans_output():
+    """Fake providers check the online orchestration without network access."""
+    llm.override("bobo", FakeBobo())
+    llm.override("evaluator", FakeEvaluator())
+    try:
+        from app.main import store
+
+        state = await orchestrator.start(store, "binary-search", 4, owner="test-owner-aaaaaaaa")
+        out = await orchestrator.run_turn(store, state.id, "Kita mulai dari tengah array.")
+    finally:
+        llm.reset()
     assert out.offline is False
     assert out.bobo.startswith("Oke, jadi mulai dari tengah")
     assert out.state.status["mid"] == "understood"
@@ -126,6 +142,50 @@ async def test_online_path_runs_agents_in_parallel_and_cleans_output(monkeypatch
     halve = next(v for v in out.verdicts if v.concept_id == "halve")
     assert halve.evidence_quote == ""  # invented quote removed
     assert all(v.concept_id != "bogus" for v in out.verdicts)
+
+
+@pytest.mark.anyio
+async def test_failing_agents():
+    class Broken:
+        label = "broken"
+
+        async def text(self, *a, **k):
+            raise llm.LLMError("down")
+
+        async def json(self, *a, **k):
+            raise llm.LLMError("down")
+
+    from app.main import store
+
+    state = await orchestrator.start(store, "binary-search", 4, owner="test-owner-aaaaaaaa")
+    llm.override("bobo", Broken())
+    llm.override("evaluator", Broken())
+    try:
+        with pytest.raises(orchestrator.SessionError):
+            await orchestrator.run_turn(store, state.id, "Kita mulai dari tengah array.")
+        saved = await store.get(state.id)
+        assert saved.turns == 0 and saved.busy_until is None  # not counted, free to send again
+        llm.reset()
+        llm.override("bobo", Broken())  # only Bobo is down: rule-based reply, the turn counts
+        out = await orchestrator.run_turn(store, state.id, "Kita mulai dari tengah array.")
+    finally:
+        llm.reset()
+    assert out.bobo and out.state.turns == 1
+
+
+@pytest.mark.anyio
+async def test_seeing_the_solo_question_closes_teaching():
+    from app.main import store
+
+    state = await orchestrator.start(store, "binary-search", 4, owner="test-owner-aaaaaaaa")
+    with pytest.raises(orchestrator.SessionError):
+        await orchestrator.open_transfer(store, state.id)  # nothing taught yet
+    await orchestrator.run_turn(store, state.id, "Kita mulai dari tengah array.")
+    assert (await orchestrator.open_transfer(store, state.id)).phase == "transfer"
+    assert (await orchestrator.open_transfer(store, state.id)).phase == "transfer"  # reload is fine
+    with pytest.raises(orchestrator.SessionError):
+        await orchestrator.run_turn(store, state.id, "Satu penjelasan lagi.")
+    assert "correct" in await orchestrator.answer_transfer(store, state.id, 3)
 
 
 @pytest.fixture
